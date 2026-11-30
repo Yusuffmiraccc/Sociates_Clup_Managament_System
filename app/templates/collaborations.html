@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ session['csrf_token'] }}">
+  <title>Kulüpler arası iş birliği — Societas</title>
+</head>
+<body>
+  <main>
+    <h1>Kulüpler arası iş birliği</h1>
+    <nav aria-label="Ana modüller"><a href="/participants">Katılımcılar</a> · <a href="/finance">Bütçe ve finans</a></nav>
+    <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ session['csrf_token'] }}"><button type="submit">Çıkış yap</button></form>
+    <p id="collaboration-message" role="status" aria-live="polite"></p>
+    <section aria-labelledby="new-collaboration-heading">
+      <h2 id="new-collaboration-heading">İş birliği oluştur</h2>
+      <form id="collaboration-form">
+        <label>Başlatan kulüp <select name="createdByClubId" required></select></label>
+        <label>Başlık <input name="title" maxlength="160" required></label>
+        <label>Açıklama <textarea name="description" maxlength="2000"></textarea></label>
+        <label>Mevcut etkinlik numarası (isteğe bağlı) <input name="relatedEventId" type="number" min="1"></label>
+        <button type="submit">İş birliği oluştur</button>
+      </form>
+    </section>
+    <section aria-labelledby="invitation-heading"><h2 id="invitation-heading">Bekleyen davetler</h2><ul id="invitation-list"></ul></section>
+    <section aria-labelledby="collaboration-heading"><h2 id="collaboration-heading">Erişebildiğim iş birlikleri</h2><ul id="collaboration-list"></ul></section>
+    <section id="detail-panel" hidden aria-live="polite"><h2 id="detail-title"></h2>
+      <h3>Kulüpler ve sorumluluklar</h3><ul id="club-list"></ul>
+      <form id="invite-form"><input name="collaborationId" type="hidden"><label>Davet edilecek kulüp <select name="clubId" required></select></label><label>Sorumluluk <input name="responsibility" maxlength="500"></label><button type="submit">Davet gönder</button></form>
+      <h3>Görevler</h3><ul id="task-list"></ul>
+      <form id="task-form"><input name="collaborationId" type="hidden"><label>Atanacak kulüp <select name="assignedClubId" required></select></label><label>Başlık <input name="title" maxlength="160" required></label><label>Açıklama <textarea name="description" maxlength="2000"></textarea></label><label>Bitiş tarihi <input name="dueDate" type="date"></label><button type="submit">Görev oluştur</button></form>
+    </section>
+  </main>
+  <script src="{{ url_for('static', filename='js/collaborations.js') }}" defer></script>
+</body>
+</html>

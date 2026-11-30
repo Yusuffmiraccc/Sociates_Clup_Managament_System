@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ session['csrf_token'] }}">
+  <title>Bütçe ve finans — Societas</title>
+</head>
+<body>
+  <main>
+    <h1>Bütçe ve finans</h1>
+    <nav aria-label="Ana modüller"><a href="/participants">Katılımcılar</a> · <a href="/collaborations">Kulüpler arası iş birliği</a></nav>
+    <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ session['csrf_token'] }}"><button type="submit">Çıkış yap</button></form>
+    <p id="finance-message" role="status" aria-live="polite"></p>
+
+    <section aria-labelledby="budget-heading">
+      <h2 id="budget-heading">Yıllık kulüp bütçeleri</h2>
+      <form id="budget-form">
+        <label>Kulüp numarası <input name="clubId" type="number" min="1" required></label>
+        <label>Akademik yıl (YYYY-YYYY) <input name="academicYear" pattern="[0-9]{4}-[0-9]{4}" placeholder="2026-2027" required></label>
+        <label>Bütçe (TL) <input name="budgetAmount" type="number" min="0" step="0.01" required></label>
+        <button type="submit">Bütçeyi kaydet</button>
+      </form>
+      <ul id="budget-list" aria-label="Kulüp bütçeleri"></ul>
+    </section>
+
+    <section aria-labelledby="expense-heading">
+      <h2 id="expense-heading">Gider talepleri</h2>
+      <form id="expense-form">
+        <label>Etkinlik numarası <input name="eventId" type="number" min="1" required></label>
+        <label>Akademik yıl <input name="academicYear" pattern="[0-9]{4}-[0-9]{4}" placeholder="2026-2027" required></label>
+        <label>Gider türü <input name="expenseType" maxlength="100" required></label>
+        <label>Tutar (TL) <input name="amount" type="number" min="0.01" step="0.01" required></label>
+        <label>Açıklama <textarea name="description" maxlength="1000"></textarea></label>
+        <label>Kaydetme biçimi
+          <select name="initialStatus"><option value="Pending">Gönder ve incelemeye al</option><option value="Draft">Taslak olarak kaydet</option></select>
+        </label>
+        <button type="submit">Talep oluştur</button>
+      </form>
+      <ul id="expense-list" aria-label="Gider talepleri"></ul>
+    </section>
+
+    <section aria-labelledby="payment-heading">
+      <h2 id="payment-heading">Ödeme kaydı</h2>
+      <form id="payment-form">
+        <label>Onaylı gider talebi <select name="expenseRequestId" id="payment-expense" required></select></label>
+        <label>Ödeme tutarı (TL) <input name="paymentAmount" type="number" min="0.01" step="0.01" required></label>
+        <label>Not <input name="notes" maxlength="500"></label>
+        <button type="submit">Ödeme kaydet</button>
+      </form>
+      <ul id="payment-list" aria-label="Ödeme geçmişi"></ul>
+    </section>
+  </main>
+  <script src="{{ url_for('static', filename='js/finance.js') }}" defer></script>
+</body>
+</html>

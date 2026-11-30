@@ -1,0 +1,97 @@
+"""SQL Server access for event participant records."""
+
+import os
+
+import pyodbc
+
+# read_only SESSION_CONTEXT values must not survive into a different logical user.
+# Disable ODBC pooling before the first connection is opened in this process.
+pyodbc.pooling = False
+
+
+def connect():
+    connection_string = os.environ.get("SOCIETAS_DB_CONNECTION")
+    if not connection_string:
+        raise RuntimeError(
+            "SOCIETAS_DB_CONNECTION must be configured with the application's database identity."
+        )
+    db = pyodbc.connect(connection_string, autocommit=False)
+    # HallAllocations has a filtered unique index; SQL Server requires these
+    # connection SET options for DML against filtered-indexed tables.
+    cursor = db.cursor()
+    cursor.execute(
+        "SET ANSI_NULLS ON; SET ANSI_PADDING ON; SET ANSI_WARNINGS ON; "
+        "SET ARITHABORT ON; SET CONCAT_NULL_YIELDS_NULL ON; "
+        "SET QUOTED_IDENTIFIER ON; SET NUMERIC_ROUNDABORT OFF;"
+    )
+    try:
+        from app.audit import current_actor_context
+        actor_kind, actor_id, correlation_id, nonce, signature = current_actor_context()
+        for key, value in (
+            ("societas_actor_kind", actor_kind),
+            ("societas_actor_id", actor_id),
+            ("societas_correlation_id", correlation_id),
+            ("societas_audit_nonce", nonce),
+            ("societas_audit_mac", signature.hex()),
+        ):
+            if value is None:
+                continue
+            cursor.execute("EXEC sys.sp_set_session_context @key=?, @value=?, @read_only=1", key, value)
+    except Exception:
+        db.close()
+        raise
+    return db
+
+
+class ParticipantRepository:
+    def __init__(self, connection_factory=connect):
+        self.connection_factory = connection_factory
+
+    def list_for_event(self, event_id):
+        with self.connection_factory() as db:
+            cursor = db.cursor()
+            cursor.execute(
+                """SELECT ep.EventParticipantID, ep.EventID, ep.UserID,
+                          u.FullName, ep.Status, ep.CreatedAt, ep.UpdatedAt
+                   FROM dbo.EventParticipants ep
+                   JOIN dbo.Users u ON u.UserID = ep.UserID
+                   WHERE ep.EventID = ? ORDER BY ep.CreatedAt, ep.EventParticipantID""",
+                event_id,
+            )
+            columns = [c[0] for c in cursor.description]
+            return [dict(zip(columns, row)) for row in cursor.fetchall()]
+
+    def get_for_user(self, event_id, user_id):
+        with self.connection_factory() as db:
+            cursor = db.cursor()
+            cursor.execute(
+                """SELECT EventParticipantID, EventID, UserID, Status, CreatedAt, UpdatedAt
+                   FROM dbo.EventParticipants WHERE EventID = ? AND UserID = ?""",
+                event_id, user_id,
+            )
+            row = cursor.fetchone()
+            return self._as_dict(cursor, row)
+
+    @staticmethod
+    def _as_dict(cursor, row):
+        return dict(zip([c[0] for c in cursor.description], row)) if row else None
+
+    def register(self, event_id, user_id):
+        """Register through the SQL workflow, which takes A07 concurrency locks."""
+        with self.connection_factory() as db:
+            cursor = db.cursor()
+            cursor.execute("EXEC dbo.usp_EventParticipant_Register ?, ?", event_id, user_id)
+            result = self._as_dict(cursor, cursor.fetchone())
+            db.commit()
+            return result
+
+    def set_status(self, event_id, user_id, status):
+        with self.connection_factory() as db:
+            cursor = db.cursor()
+            cursor.execute(
+                "EXEC dbo.usp_EventParticipant_SetStatus ?, ?, ?",
+                event_id, user_id, status,
+            )
+            row = cursor.fetchone()
+            db.commit()
+            return self._as_dict(cursor, row)
