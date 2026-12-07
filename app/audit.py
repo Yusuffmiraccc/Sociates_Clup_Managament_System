@@ -64,8 +64,8 @@ def create_signed_context(actor_user_id, correlation_id, secret_key, *, actor_ki
             raise ValueError("A user audit actor must be a positive integer")
     elif actor_user_id is not None:
         raise ValueError("Only USER audit actors can have a user ID")
-    correlation_id = str(uuid.UUID(str(correlation_id)))
-    nonce = str(uuid.UUID(str(nonce or uuid.uuid4())))
+    correlation_id = str(uuid.UUID(str(correlation_id))).upper()
+    nonce = str(uuid.UUID(str(nonce or uuid.uuid4()))).upper()
     if not secret_key:
         raise RuntimeError("SOCIETAS_SECRET_KEY is required to sign database audit context")
     root_key = _secret_bytes(secret_key)

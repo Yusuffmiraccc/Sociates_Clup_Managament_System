@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="tr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ session['csrf_token'] }}"><title>Kulüp ve tanımlar</title></head>
+<body><main>
+  <h1>Kulüp ve tanımlar</h1>
+  <nav aria-label="Ana modüller"><a href="/events">Etkinlik başvuruları</a> · <a href="/allocations">Salon ve ekipman</a> · <a href="/participants">Katılımcılar</a> · <a href="/finance">Bütçe ve finans</a> · <a href="/collaborations">İş birliği</a> · <a href="/club-memory">Kulüp hafızası</a></nav>
+  <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ session['csrf_token'] }}"><button>Çıkış yap</button></form>
+  <p id="message" role="status" aria-live="polite"></p>
+  <section><h2>Kulüpler</h2><form id="club-form"><input name="clubName" maxlength="150" placeholder="Kulüp adı" required><input name="description" maxlength="500" placeholder="Açıklama"><input name="foundedDate" type="date"><input name="advisorName" maxlength="150" placeholder="Danışman"><button>Oluştur</button></form><ul id="clubs"></ul></section>
+  <section><h2>Üyelik</h2><form id="membership-form"><input name="clubId" type="number" min="1" placeholder="Kulüp numarası" required><input name="userId" type="number" min="1" placeholder="Kullanıcı numarası" required><select name="membershipType"><option>Member</option><option>Representative</option></select><label><input name="isActive" type="checkbox" checked> Aktif</label><button>Üyeliği kaydet</button></form><ul id="members"></ul></section>
+  <section><h2>Etkinlik türleri</h2><form id="event-type-form"><input name="eventTypeName" maxlength="100" placeholder="Tür adı" required><input name="description" maxlength="500" placeholder="Açıklama"><button>Ekle</button></form><ul id="event-types"></ul></section>
+  <section><h2>Salon tanımları</h2><form id="hall-form"><input name="hallName" maxlength="150" placeholder="Salon" required><input name="capacity" type="number" min="1" placeholder="Kapasite" required><input name="location" maxlength="200" placeholder="Konum"><button>Ekle</button></form><ul id="halls"></ul></section>
+  <section><h2>Ekipman tanımları</h2><form id="equipment-form"><input name="equipmentName" maxlength="150" placeholder="Ekipman" required><input name="quantity" type="number" min="0" placeholder="Adet" required><input name="outOfServiceQuantity" type="number" min="0" value="0" placeholder="Servis dışı"><input name="description" maxlength="500" placeholder="Açıklama"><button>Ekle</button></form><ul id="equipment"></ul></section>
+</main><script src="{{ url_for('static', filename='js/definitions.js') }}" defer></script></body></html>

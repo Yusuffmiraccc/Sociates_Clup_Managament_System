@@ -9,7 +9,7 @@ class FakeRepository:
         self.rows = []
         self.status = None
 
-    def list_for_event(self, event_id):
+    def list_for_event(self, event_id, actor_user_id=None):
         return [r for r in self.rows if r["EventID"] == event_id]
 
     def register(self, event_id, user_id):

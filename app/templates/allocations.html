@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="tr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ session['csrf_token'] }}"><title>Salon ve ekipman tahsisi</title></head>
+<body><main>
+  <h1>Salon ve ekipman tahsisi</h1>
+  <nav aria-label="Ana modüller"><a href="/definitions">Kulüpler ve tanımlar</a> · <a href="/events">Etkinlik başvuruları</a> · <a href="/participants">Katılımcılar</a> · <a href="/finance">Bütçe ve finans</a> · <a href="/collaborations">İş birliği</a> · <a href="/club-memory">Kulüp hafızası</a></nav>
+  <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ session['csrf_token'] }}"><button>Çıkış yap</button></form>
+  <p id="message" role="status" aria-live="polite"></p>
+  <form id="hall-form"><input name="eventId" type="number" min="1" placeholder="Etkinlik numarası" required><input name="hallId" type="number" min="1" placeholder="Salon numarası" required><button>Salon ayır</button></form>
+  <form id="equipment-form"><input name="eventId" type="number" min="1" placeholder="Etkinlik numarası" required><input name="equipmentId" type="number" min="1" placeholder="Ekipman numarası" required><input name="quantity" type="number" min="1" placeholder="Adet" required><button>Ekipman ayır</button></form>
+  <h2>Salonlar</h2><ul id="halls"></ul><h2>Ekipman</h2><ul id="equipment"></ul><h2>Tahsisler</h2><ul id="allocations"></ul>
+</main><script src="{{ url_for('static', filename='js/allocations.js') }}" defer></script></body></html>

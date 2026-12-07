@@ -9,7 +9,7 @@
 <body>
   <main>
     <h1>Bütçe ve finans</h1>
-    <nav aria-label="Ana modüller"><a href="/participants">Katılımcılar</a> · <a href="/collaborations">Kulüpler arası iş birliği</a></nav>
+    <nav aria-label="Ana modüller"><a href="/definitions">Kulüpler ve tanımlar</a> · <a href="/events">Etkinlikler</a> · <a href="/allocations">Kaynak tahsisi</a> · <a href="/participants">Katılımcılar</a> · <a href="/collaborations">Kulüpler arası iş birliği</a></nav>
     <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ session['csrf_token'] }}"><button type="submit">Çıkış yap</button></form>
     <p id="finance-message" role="status" aria-live="polite"></p>
 

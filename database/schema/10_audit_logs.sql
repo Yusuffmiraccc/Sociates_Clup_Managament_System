@@ -87,7 +87,7 @@ BEGIN
    @SignatureHex varchar(64)=TRY_CONVERT(varchar(64),SESSION_CONTEXT(N'societas_audit_mac')),
    @Signature varbinary(32),
    @Key varbinary(32),@Message nvarchar(300),@Expected varbinary(32);
- IF @Kind IS NULL AND @UserID IS NULL AND @Request IS NULL AND @Nonce IS NULL AND @Signature IS NULL
+ IF @Kind IS NULL AND @UserID IS NULL AND @Request IS NULL AND @Nonce IS NULL AND @SignatureHex IS NULL
  BEGIN
    IF IS_SRVROLEMEMBER(N'sysadmin',ORIGINAL_LOGIN())<>1
      THROW 55010,N'Audit context is missing for an application database session.',1;

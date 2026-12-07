@@ -37,6 +37,8 @@ def _database_error(error):
     match = _SQL_BUSINESS_ERROR.search(" ".join(str(arg) for arg in error.args))
     if match:
         code = int(match.group(2))
+        if code == 51002:
+            return jsonify(error="Katılımcı listesine erişim yetkiniz yok."), 403
         status = 404 if code in {52802, 52805} else 409 if code >= 52700 else 400
         message = match.group(1).strip()
         if any(marker in message for marker in ("Ã", "Ä", "Å", "Â")):
@@ -57,11 +59,10 @@ def list_participants(event_id):
     if not isinstance(session.get("user_id"), int) or session["user_id"] < 1:
         return jsonify(error="Katılımcı listesini görmek için oturum açmalısınız."), 401
     try:
-        rows = _repo().list_for_event(event_id)
+        rows = _repo().list_for_event(event_id, session["user_id"])
         return jsonify(participants=[_serialize(row) for row in rows])
-    except pyodbc.Error:
-        current_app.logger.exception("Participant list query failed")
-        return jsonify(error="Katılımcı listesi şu anda alınamıyor."), 503
+    except pyodbc.Error as error:
+        return _database_error(error)
 
 
 @participants.post("/<event_id>/participants")

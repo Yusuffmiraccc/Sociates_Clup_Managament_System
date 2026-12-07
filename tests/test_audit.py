@@ -16,8 +16,8 @@ class AuditContextTests(unittest.TestCase):
         secret = "test-secret-that-is-at-least-32-bytes-long"
         result = create_signed_context(42, correlation, secret, nonce=nonce)
         key = hmac.new(secret.encode(), b"societas-audit-context-v1", hashlib.sha256).digest()
-        message = f"USER|42|{correlation}|{nonce}".encode("utf-16le")
-        self.assertEqual(result, ("USER", 42, correlation, nonce, hmac.new(key, message, hashlib.sha256).digest()))
+        message = f"USER|42|{correlation.upper()}|{nonce.upper()}".encode("utf-16le")
+        self.assertEqual(result, ("USER", 42, correlation.upper(), nonce.upper(), hmac.new(key, message, hashlib.sha256).digest()))
 
     def test_actor_shape_is_validated_before_signing(self):
         with self.assertRaises(ValueError):

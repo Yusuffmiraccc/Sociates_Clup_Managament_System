@@ -17,6 +17,13 @@ htmlcov/
 
 # Local SQL Server backups contain full project data
 database/backups/*.bak
+database/backups/*.trn
+database/backups/*.mdf
+database/backups/*.ldf
+*.mdf
+*.ldf
+*.bak
+*.trn
 
 # Editor and operating system files
 .vscode/

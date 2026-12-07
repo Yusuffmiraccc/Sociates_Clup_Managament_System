@@ -43,3 +43,21 @@ LEFT JOIN sys.default_constraints dc ON c.default_object_id=dc.object_id
 WHERE t.object_id=OBJECT_ID(N'dbo.EventParticipants') ORDER BY c.column_id;
 SELECT name, type_desc FROM sys.objects WHERE parent_object_id=OBJECT_ID(N'dbo.EventParticipants') ORDER BY type_desc,name;
 GO
+
+IF OBJECT_ID(N'dbo.usp_EventParticipant_List',N'P') IS NULL
+    EXEC(N'CREATE PROCEDURE dbo.usp_EventParticipant_List AS RETURN 0;');
+GO
+ALTER PROCEDURE dbo.usp_EventParticipant_List @EventID int,@ActorUserID int AS
+BEGIN
+    SET NOCOUNT ON;
+    IF NOT EXISTS(
+        SELECT 1 FROM dbo.Users u JOIN dbo.Events e ON e.EventID=@EventID
+        WHERE u.UserID=@ActorUserID AND u.IsActive=1 AND (
+          EXISTS(SELECT 1 FROM dbo.UserRoles ur JOIN dbo.Roles r ON r.RoleID=ur.RoleID WHERE ur.UserID=u.UserID AND r.RoleName=N'Student Affairs Coordinator')
+          OR EXISTS(SELECT 1 FROM dbo.ClubMemberships m WHERE m.ClubID=e.ClubID AND m.UserID=u.UserID AND m.IsActive=1)))
+        THROW 51002,N'Katılımcı listesini görmek için etkinlik kulübünün üyesi olmalısınız.',1;
+    SELECT ep.EventParticipantID,ep.EventID,ep.UserID,u.FullName,ep.Status,ep.CreatedAt,ep.UpdatedAt
+    FROM dbo.EventParticipants ep JOIN dbo.Users u ON u.UserID=ep.UserID
+    WHERE ep.EventID=@EventID ORDER BY ep.CreatedAt,ep.EventParticipantID;
+END;
+GO

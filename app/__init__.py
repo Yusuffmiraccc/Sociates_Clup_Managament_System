@@ -48,6 +48,8 @@ def create_app(config=None):
     app.register_blueprint(collaborations)
     from app.routes.corporate_memory import memory
     app.register_blueprint(memory)
+    from app.routes.core_management import core
+    app.register_blueprint(core)
 
     @app.get("/participants")
     def participant_page():
@@ -72,5 +74,23 @@ def create_app(config=None):
         if not session.get("user_id"):
             return redirect(url_for("auth.login", next=request.full_path))
         return render_template("corporate_memory.html")
+
+    @app.get("/definitions")
+    def definitions_page():
+        if not session.get("user_id"):
+            return redirect(url_for("auth.login", next=request.full_path))
+        return render_template("definitions.html")
+
+    @app.get("/events")
+    def events_page():
+        if not session.get("user_id"):
+            return redirect(url_for("auth.login", next=request.full_path))
+        return render_template("events.html")
+
+    @app.get("/allocations")
+    def allocations_page():
+        if not session.get("user_id"):
+            return redirect(url_for("auth.login", next=request.full_path))
+        return render_template("allocations.html")
 
     return app

@@ -47,17 +47,12 @@ class ParticipantRepository:
     def __init__(self, connection_factory=connect):
         self.connection_factory = connection_factory
 
-    def list_for_event(self, event_id):
+    def list_for_event(self, event_id, actor_user_id=None):
+        if actor_user_id is None:
+            raise ValueError("An authenticated actor is required to list event participants.")
         with self.connection_factory() as db:
             cursor = db.cursor()
-            cursor.execute(
-                """SELECT ep.EventParticipantID, ep.EventID, ep.UserID,
-                          u.FullName, ep.Status, ep.CreatedAt, ep.UpdatedAt
-                   FROM dbo.EventParticipants ep
-                   JOIN dbo.Users u ON u.UserID = ep.UserID
-                   WHERE ep.EventID = ? ORDER BY ep.CreatedAt, ep.EventParticipantID""",
-                event_id,
-            )
+            cursor.execute("EXEC dbo.usp_EventParticipant_List ?, ?", event_id, actor_user_id)
             columns = [c[0] for c in cursor.description]
             return [dict(zip(columns, row)) for row in cursor.fetchall()]
 
