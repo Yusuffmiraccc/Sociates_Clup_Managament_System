@@ -321,7 +321,7 @@
     }
   });
 
-  const membershipForm = document.querySelector("#membership-form");
+  /*const membershipForm = document.querySelector("#membership-form");
   membershipForm?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -342,7 +342,92 @@
     } catch (error) {
       show(error.message);
     }
-  });
+  });*/
+
+  async function loadMembers(clubId) {
+    const membersList = document.querySelector("#members");
+
+    if (!membersList || !clubId || !/^\d+$/.test(String(clubId))) {
+      return;
+    }
+
+    const result = await api(`/api/clubs/${clubId}/members`);
+
+    membersList.replaceChildren(
+      ...(result.members || []).map((member) =>
+        li(
+          `${member.FullName} · ${member.MembershipType} · ${
+            member.IsActive ? "Aktif" : "Pasif"
+          }`
+        )
+      )
+    );
+
+    if (!(result.members || []).length) {
+      membersList.textContent = "Bu kulüpte henüz üye yok.";
+    }
+  }
+
+  const membershipForm = document.querySelector("#membership-form");
+
+  if (membershipForm) {
+    const clubIdInput = membershipForm.elements.clubId;
+    const savedClubId = localStorage.getItem(
+      "societas.lastMembershipClubId"
+    );
+
+    // Son görüntülenen kulübü yenileme sonrasında geri yükle.
+    if (savedClubId && !clubIdInput.value) {
+      clubIdInput.value = savedClubId;
+    }
+
+    // Kulüp numarası değiştiğinde üyeleri yeniden yükle.
+    clubIdInput.addEventListener("change", async () => {
+      const clubId = clubIdInput.value.trim();
+
+      if (!clubId) return;
+
+      localStorage.setItem("societas.lastMembershipClubId", clubId);
+
+      try {
+        await loadMembers(clubId);
+      } catch (error) {
+        show(error.message);
+      }
+    });
+
+    // Sayfa açıldığında önceki kulübün üyelerini yükle.
+    if (clubIdInput.value) {
+      loadMembers(clubIdInput.value).catch((error) => {
+        show(error.message);
+      });
+    }
+
+    membershipForm.addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const form = event.currentTarget;
+      const data = Object.fromEntries(new FormData(form));
+      const clubId = data.clubId.trim();
+
+      try {
+        await api(`/api/clubs/${clubId}/members/${data.userId}`, "PUT", {
+          membershipType: data.membershipType,
+          isActive: form.elements.isActive.checked,
+        });
+
+        localStorage.setItem(
+          "societas.lastMembershipClubId",
+          clubId
+        );
+
+        await loadMembers(clubId);
+        show("Üyelik kaydedildi.");
+      } catch (error) {
+        show(error.message);
+      }
+    });
+  }
 
   const eventTypeForm = document.querySelector("#event-type-form");
   eventTypeForm?.addEventListener("submit", async (event) => {
