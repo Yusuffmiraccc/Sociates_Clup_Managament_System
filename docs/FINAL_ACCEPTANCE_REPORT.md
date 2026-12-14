@@ -200,3 +200,50 @@ Bu devamda rapor dışındaki kaynak/test değişiklikleri: Finans rolü menü d
 - Pytest: **120 passed, 17 skipped, 51 subtests passed**. Skip'ler canlı SQL/fixture bağlantıları olmadığından PASS değildir.
 - `node --check` — `my_club.js` ve `allocations.js` geçti; `python -m compileall -q app` geçti; `git diff --check` geçti.
 - **Rol başına login/logout: BLOCKED.** **Financial Officer salt okunur tarayıcı ekranları ve yetki sınırları: kısmi PASS.** Temsilci/Koordinatör ekranları ve tüm yazma iş akışları: **BLOCKED**. Genel tarayıcı kabulü **PARTIAL** olarak kalır.
+
+## Etkinlik başvurusu ve kimlik/DB hedefi incelemesi — 14.12.2026
+
+### Kök neden kanıtı ve sınırlar
+
+- `AuthRepository.authenticate()` `dbo.Users` tablosundan `UserID` değerini doğrudan alıyor ve `session["user_id"]` olarak kaydediyor. `CoreManagementRepository` de aynı `connect()` fonksiyonunu ve `SOCIETAS_DB_CONNECTION` hedefini kullanıyor. Kaynakta login için ayrı bir kullanıcı-ID eşleme tablosu yok. Böylece aktif, yeni bir login'de UI'daki numara hangi DB'den geliyorsa etkinlik prosedürlerine de o ID gönderilir.
+- Kullanıcının sağladığı SQL kanıtında `Societas.Users` içinde 136 bulunmadığı, UI'da oturum kimliğinin 136 olduğu ve `Societas` içindeki temsilci/rol kayıtlarının başka ID'lerde bulunduğu aktarılıyor. Önceki [Aşama 2 envanterinde](ASAMA_02_VERITABANI_ENVANTERI.md) çalışan web bağlantısının `db/Societas_Import` hedefine gittiği; kurulum ve repo migration'larının `Societas` hedefini kullandığı kaydedilmiş. Bunlar **DB hedefi uyuşmazlığını en güçlü açıklama** yapıyor; ancak 14.12'deki aynı canlı oturumda `DB_NAME()`, server ve `Users(136)` birlikte okunamadı. Bu nedenle `136` numarasının gerçekten `Societas_Import` içinden geldiği veya o oturumun stale cookie olduğu kesinleştirilmiş değildir.
+- Kaynakta doğrulanan ikinci sorun: `usp_Event_List`, kulüpte aktif üyeye kulübün kendi yazmadığı taslakları da döndürebiliyordu; `events.js` ise temsilci görünümündeki her taslakta “Başvuruyu Gönder” butonu gösteriyordu. Submit prosedürü kendi yarattığı taslak + aktif kullanıcı + aktif temsilci üyeliği + temsilci rolü koşullarını SQL'de koruyordu; fakat bütün başarısızlıkları 52335'e indirip API de aynı 409 metnini dönüyordu. Bu, ekrandaki başka kişinin/uygunsuz taslağın neden reddedildiğini tanılamayı imkânsızlaştırıyordu.
+- 14.12'de `http://127.0.0.1:8080/health/db` isteği zaman aşımına uğradı; Docker API `permission denied` döndürdü. Canlı prosedür tanımı, hedef DB ve gerçek `EventID`/kullanıcı/rol/üyelik eşleşmesi bu nedenle tekrar okunamadı. Kullanıcının verdiği query sonuçları bu raporda bağımsız canlı kanıt olarak sunulmuyor.
+
+### Uygulanan kaynak düzeltmeleri
+
+- `database/schema/03_core_management.sql`: `usp_Event_List` artık her satıra `CanSubmit` hesaplar. `true` için etkin kullanıcı, kendi oluşturduğu taslak, etkin `Representative` üyeliği ve `Club Representative` rolü birlikte gerekir. `usp_Event_Submit` aynı güvenlik koşullarını SQL tarafında tekrar doğrular; ayrıca kullanıcı pasif/yok, rol-üyelik eksik, etkinlik yok, sahiplik uyuşmazlığı, taslak olmayan durum ve eşzamanlı değişiklik için farklı SQL hata kodları verir. Yetkilendirme kontrolü kaldırılmadı veya gevşetilmedi.
+- `app/static/js/events.js`: gönderme butonu yalnız `CanSubmit === true` olduğunda görünür. API'de doğrudan POST koruması SQL prosedüründedir; buton güvenlik sınırı değildir.
+- `app/routes/core_management.py`: SQL kural hata kodu, endpoint, event ID ve correlation ID geliştirici loguna eklenir; SQL hata metni veya parolalar loglanmaz. Kullanıcıya güvenli durum/mesaj eşlemesi yapılır. Kimliği aktif kullanıcı tablosunda bulunmayan session silinir ve 401 döner; rol/üyelik yokluğu 403, erişilemeyen kayıt 404, geçersiz durum/eşzamanlı değişiklik 409'dur.
+- `database/migrations/20261214_event_submit_diagnostics.sql`: prosedür değişiklikleri için transaction kullanan, `Societas` hedefini sabitleyen ve doğrulanmış yedek işaretini zorunlu tutan migration hazırlandı. **Çalıştırılmadı.** Aktif deployment'ın önceki kanıtı `Societas_Import`; kanonik DB kararı ve canlı prosedür karşılaştırması olmadan bu scripti o DB'de çalıştırmak doğru olmaz.
+- `tests/test_core_management.py`, `tests/test_core_backend_repair_sql_artifacts.py`, `tests/test_asama07_live_sqlserver.py`: API actor aktarımı ve hata eşleme; SQL/UI `CanSubmit` paritesi; izole A07 DB'de kendi taslağı, başka temsilcinin taslağı, rol/üyelik eksikliği, olmayan/pasif kullanıcı ve taslak olmayan başvuru senaryoları eklendi. A07 canlı testleri opt-in kaldı.
+
+### Doğrulama
+
+- Tam pytest: **123 passed, 19 skipped, 57 subtests passed**. Skip'lerin tamamı izole canlı SQL sunucusu/bağlantısı ve opt-in ayarı gerektiğinden çalıştırılmadı; PASS sayılmaz.
+- Hedefli core/authz/artifact testleri ve yeni event-submit testleri: **35 passed, 11 skipped, 30 subtests passed**.
+- `events.js` `node --check` geçti; `app` ve `tests` altındaki 41 Python dosyasının syntax taraması 0 hatayla geçti; `git diff --check` geçti (yalnız Windows satır sonu uyarıları).
+- Canlı login/SQL, migration, browser form gönderimi veya gerçek kullanıcı verisi üzerinde yazma testi yapılmadı. Genel etkinlik başvurusu E2E durumu **BLOCKED**.
+
+### Devam için güvenli doğrulama sırası
+
+1. DBA/proje sahibi kanonik DB'yi (`Societas` veya `Societas_Import`) yazılı belirlemeli.
+2. Aynı uygulama runtime'ında sır göstermeden `DB_NAME()`/`@@SERVERNAME` doğrulanmalı; login yapan ID için yalnız `UserID` ve aktiflik, rol/üyelik ve hedef event için `EventID`, `CreatedByUserID`, `ClubID`, `Status` read-only sorgulanmalı. Bu sonuçlar login bağlantısı ve event repository bağlantısıyla aynı hedefte olmalı.
+3. Hedef DB'nin mevcut `usp_Event_List` ve `usp_Event_Submit` tanımları kaynak ve migration ile karşılaştırılmalı. Yedek doğrulandıktan ve migration hedefi buna göre güvenli biçimde hazırlandıktan sonra izole A07 veritabanında migration ve live test çalıştırılmalı.
+4. Son olarak yetkili temsilciyle kendi taslağı tarayıcıdan gönderilip listeden yeniden okunmalı; başka kullanıcının taslağı için UI butonu görünmediği ve doğrudan API çağrısının sunucu tarafından reddedildiği doğrulanmalı.
+
+Salt okunur inceleme için aynı uygulama SQL bağlantısında şu sorgular kullanılabilir; `136` ve `8` değerleri olayda belirtilen kullanıcı/event kimlikleridir:
+
+```sql
+SELECT DB_NAME() AS database_name, @@SERVERNAME AS server_name;
+SELECT UserID, IsActive FROM dbo.Users WHERE UserID = 136;
+SELECT u.UserID, r.RoleName, m.ClubID, m.MembershipType, m.IsActive AS MembershipIsActive
+FROM dbo.Users u
+LEFT JOIN dbo.UserRoles ur ON ur.UserID = u.UserID
+LEFT JOIN dbo.Roles r ON r.RoleID = ur.RoleID
+LEFT JOIN dbo.ClubMemberships m ON m.UserID = u.UserID
+WHERE u.UserID = 136;
+SELECT EventID, CreatedByUserID, ClubID, Status FROM dbo.Events WHERE EventID = 8;
+```
+
+Bu sorgular `Societas` ve uygulamanın gerçek runtime hedefinde ayrı ayrı çalıştırılıp DB/server başlıklarıyla karşılaştırılmalıdır. Hiçbir parola/hash seçilmez; hiçbir kayıt değiştirilmez.

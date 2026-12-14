@@ -5,7 +5,7 @@
     Purpose: Create user, role, and user-role tables.
 */
 
-USE Societas;
+USE Societas_Import;
 GO
 
 -- Existing user data is preserved. Incompatible pre-existing tables fail clearly.

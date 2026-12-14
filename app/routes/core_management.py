@@ -5,7 +5,7 @@ from datetime import datetime
 import re
 
 import pyodbc
-from flask import Blueprint, current_app, jsonify, request, session
+from flask import Blueprint, current_app, g, jsonify, request, session
 
 from app.repositories.core_management import CoreManagementRepository
 
@@ -86,11 +86,21 @@ def _error(error):
         }
 
         messages = {
+            52320: "Oturum kullanıcısı etkin değil. Lütfen yeniden giriş yapın.",
+            52331: "Etkinlik bilgileri veya başlangıç/bitiş zamanları geçersiz.",
+            52333: "Seçilen etkinlik türü bulunamadı veya etkin değil.",
+            52334: "Yalnızca kendi taslak etkinliğinizi düzenleyebilirsiniz.",
             52335: (
                 "Taslak etkinlik bulunamadı veya "
                 "bu etkinliği gönderme yetkiniz yok."
             ),
-            52360: (
+            52382: "Oturum kullanıcısı etkin değil. Lütfen yeniden giriş yapın.",
+            52383: "Bu etkinlik için aktif kulüp temsilcisi yetkisi gereklidir.",
+            52380: "Oturum kullanıcısı etkin değil. Lütfen yeniden giriş yapın.",
+            52381: "Bu işlem için kulüp temsilcisi rolü gereklidir.",
+            52386: "Yalnızca taslak etkinlik başvuruya gönderilebilir.",
+            52387: "Etkinlik eşzamanlı olarak değişti. Yenileyip tekrar deneyin.",
+            52388: (
                 "Etkinlik başvurusu, etkinliğin başlangıç "
                 "tarihinden en az 7 gün önce yapılmalıdır."
             ),
@@ -114,8 +124,24 @@ def _error(error):
                 error="Bu işlem için yetkiniz yok."
             ), 403
 
-        if code == 52374:
+        if code in {52374, 52381, 52383}:
             return jsonify(error=messages[code]), 403
+
+        if code in {52320, 52380, 52382}:
+            session.clear()
+            return jsonify(error=messages[code]), 401
+
+        if code in {52331, 52333}:
+            return jsonify(error=messages[code]), 400
+
+        if code == 52334:
+            return jsonify(error=messages[code]), 403
+
+        if code in {52384, 52385}:
+            return jsonify(error="Etkinlik bulunamadı veya başvuru yetkiniz yok."), 404
+
+        if code in {52386, 52387, 52388}:
+            return jsonify(error=messages[code]), 409
 
         if code in messages:
             return jsonify(error=messages[code]), 409
@@ -127,12 +153,14 @@ def _error(error):
             )
         ), 409
 
+    request_id = getattr(g, "audit_correlation_id", "unknown")
     current_app.logger.exception(
-        "Core management database operation failed"
+        "Core management database operation failed",
+        extra={"endpoint": request.endpoint, "correlation_id": request_id},
     )
 
     return jsonify(
-        error="İşlem şu anda tamamlanamıyor."
+        error=f"Veritabanı işlemi tamamlanamadı. İstek kodu: {request_id}"
     ), 503
 
 
@@ -161,6 +189,35 @@ def _run(action, *, status=200):
 @core.get("/clubs")
 def list_clubs():
     return _run(lambda actor: {"clubs": _repo().clubs(actor)})
+
+
+@core.get("/my-club")
+def get_my_club():
+    actor, failure = _need_actor()
+
+    if failure:
+        return failure
+
+    try:
+        clubs = _repo().representative_clubs(actor)
+
+        if not clubs:
+            return jsonify(
+                error="Hesabınıza bağlı aktif temsilci kulübü bulunamadı."
+            ), 404
+
+        if len(clubs) != 1:
+            return jsonify(
+                error=(
+                    "Hesabınızda birden fazla aktif temsilci kulübü var. "
+                    "Lütfen yöneticiye başvurun."
+                )
+            ), 409
+
+        return jsonify(club=clubs[0])
+
+    except pyodbc.Error as error:
+        return _error(error)
 
 
 def _club_payload(club_id=None):
@@ -321,10 +378,12 @@ def list_events():
     return _run(lambda actor: {"events": _repo().events(actor)})
 
 
-def _event_payload(event_id=None):
+def _event_payload(event_id=None, club_id=None):
     data = _body()
 
-    club_id = _id(data.get("clubId"))
+    if club_id is None:
+        club_id = _id(data.get("clubId"))
+
     event_type_id = _id(data.get("eventTypeId"))
     title = data.get("title")
     description = data.get("description")
@@ -357,23 +416,59 @@ def _event_payload(event_id=None):
         club_id,
         event_type_id,
         title.strip(),
-        description,
+        description.strip() if isinstance(description, str) else description,
         start,
         end,
         expected,
     )
 
 
+
+
 @core.post("/events")
 def create_event():
-    values = _event_payload()
+    actor, failure = _need_actor()
 
-    if values is None:
-        return jsonify(
-            error="Etkinlik bilgileri veya tarih aralığı geçersiz."
-        ), 400
+    if failure:
+        return failure
 
-    return _run(lambda actor: _repo().save_event(actor, *values), status=201)
+    try:
+        clubs = _repo().representative_clubs(actor)
+
+        if not clubs:
+            return jsonify(
+                error="Hesabınıza bağlı aktif temsilci kulübü bulunamadı."
+            ), 403
+
+        if len(clubs) != 1:
+            return jsonify(
+                error=(
+                    "Hesabınızda birden fazla aktif temsilci kulübü var. "
+                    "Lütfen yöneticiye başvurun."
+                )
+            ), 409
+
+        club_id = clubs[0].get("ClubID")
+
+        if not club_id:
+            return jsonify(
+                error="Temsilci kulübü bilgisi geçersiz."
+            ), 409
+
+        values = _event_payload(club_id=club_id)
+
+        if values is None:
+            return jsonify(
+                error="Etkinlik bilgileri veya tarih aralığı geçersiz."
+            ), 400
+
+        result = _repo().save_event(actor, *values)
+
+        return jsonify(result=result), 201
+
+    except pyodbc.Error as error:
+        return _error(error)
+
 
 
 @core.patch("/events/<event_id>")

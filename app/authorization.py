@@ -94,6 +94,8 @@ _ROLE_POLICIES = {
     "definitions_page": {COORDINATOR},
     "events_page": {COORDINATOR, CLUB_REPRESENTATIVE},
     "allocations_page": {COORDINATOR},
+    "core.get_my_club": {CLUB_REPRESENTATIVE}
+
 }
 
 

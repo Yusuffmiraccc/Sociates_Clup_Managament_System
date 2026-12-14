@@ -1,5 +1,5 @@
 /* Stage 08 inter-club collaborations. Additive and safe to re-run; SQL Server 2016 compatible. */
-USE Societas;
+USE Societas_Import;
 GO
 SET XACT_ABORT ON;
 SET ANSI_NULLS ON;

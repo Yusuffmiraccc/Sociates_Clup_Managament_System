@@ -21,7 +21,7 @@ services:
     environment:
       SOCIETAS_SECRET_KEY: ${SOCIETAS_SECRET_KEY:?Set SOCIETAS_SECRET_KEY in .env}
       SOCIETAS_ENV: ${SOCIETAS_ENV:-development}
-      SOCIETAS_DB_CONNECTION: "DRIVER={ODBC Driver 18 for SQL Server};SERVER=db,1433;DATABASE=${DB_NAME:-Societas};UID=${DB_USER:?Set DB_USER};PWD=${DB_PASSWORD:?Set DB_PASSWORD};Encrypt=yes;TrustServerCertificate=no;Connection Timeout=5;"
+      SOCIETAS_DB_CONNECTION: "DRIVER={ODBC Driver 18 for SQL Server};SERVER=db,1433;DATABASE=${DB_NAME:-Sociates_Import};UID=${DB_USER:?Set DB_USER};PWD=${DB_PASSWORD:?Set DB_PASSWORD};Encrypt=yes;TrustServerCertificate=no;Connection Timeout=5;"
       SOCIETAS_DOCUMENT_STORAGE_PATH: /var/lib/societas/documents
     volumes:
       - societas-documents:/var/lib/societas/documents

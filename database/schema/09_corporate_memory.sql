@@ -1,5 +1,5 @@
 /* A09 corporate memory. Additive/idempotent SQL Server 2016+ migration. */
-USE Societas;
+USE Societas_Import;
 GO
 SET XACT_ABORT ON;
 IF OBJECT_ID(N'dbo.Users',N'U') IS NULL OR OBJECT_ID(N'dbo.Clubs',N'U') IS NULL OR OBJECT_ID(N'dbo.ClubMemberships',N'U') IS NULL OR OBJECT_ID(N'dbo.UserRoles',N'U') IS NULL OR OBJECT_ID(N'dbo.Roles',N'U') IS NULL

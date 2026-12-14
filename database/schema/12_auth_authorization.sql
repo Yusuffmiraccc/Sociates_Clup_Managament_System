@@ -1,6 +1,6 @@
 /* A13 role lookup. Existing Roles/UserRoles are authoritative; no role data is copied
    into new tables or trusted from client input. Requires the A10 signed SQL context. */
-USE Societas;
+USE Societas_Import;
 GO
 SET NOCOUNT ON;
 SET XACT_ABORT ON;

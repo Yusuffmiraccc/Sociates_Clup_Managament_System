@@ -28,3 +28,13 @@ GRANT EXECUTE ON dbo.usp_EquipmentAllocation_Save TO SocietasAppRole;
 GRANT EXECUTE ON dbo.usp_EquipmentAllocation_Release TO SocietasAppRole;
 GRANT EXECUTE ON dbo.usp_EventParticipant_List TO SocietasAppRole;
 GO
+
+/* The representative-current procedure is installed in the explicitly
+   configured Sociates_Import database, separate from the Societas baseline. */
+USE Sociates_Import;
+GO
+IF DATABASE_PRINCIPAL_ID(N'SocietasAppRole') IS NULL
+ OR OBJECT_ID(N'dbo.usp_Club_RepresentativeCurrent',N'P') IS NULL
+    THROW 52391,N'Sociates_Import current-club procedure or app role is missing.',1;
+GRANT EXECUTE ON dbo.usp_Club_RepresentativeCurrent TO SocietasAppRole;
+GO

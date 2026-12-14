@@ -9,6 +9,14 @@ REPAIR = (ROOT / "database" / "migrations" / "20261208_core_backend_repair.sql")
 CORE_SCHEMA = (ROOT / "database" / "schema" / "03_core_management.sql").read_text(encoding="utf-8")
 CORE_PERMISSIONS = (ROOT / "database" / "security" / "03_core_management_app_permissions.sql").read_text(encoding="utf-8")
 MY_CLUB_MIGRATION = (ROOT / "database" / "migrations" / "20261213_my_club_equipment_allocations.sql").read_text(encoding="utf-8")
+EVENT_SUBMIT_MIGRATION = (ROOT / "database" / "migrations" / "20261214_event_submit_diagnostics.sql").read_text(encoding="utf-8")
+EVENT_SUBMIT_IMPORT_MIGRATION = (ROOT / "database" / "migrations" / "20261214_event_workflow_sociates_import.sql").read_text(encoding="utf-8")
+EVENTS_JS = (ROOT / "app" / "static" / "js" / "events.js").read_text(encoding="utf-8")
+EVENTS_HTML = (ROOT / "app" / "templates" / "events.html").read_text(encoding="utf-8")
+CORE_ROUTES = (ROOT / "app" / "routes" / "core_management.py").read_text(encoding="utf-8")
+CORE_REPOSITORY = (ROOT / "app" / "repositories" / "core_management.py").read_text(encoding="utf-8")
+COMPOSE = (ROOT / "compose.yaml").read_text(encoding="utf-8")
+ENV_EXAMPLE = (ROOT / ".env.example").read_text(encoding="utf-8")
 
 
 class CoreBackendRepairSqlArtifactTests(unittest.TestCase):
@@ -43,6 +51,38 @@ class CoreBackendRepairSqlArtifactTests(unittest.TestCase):
         self.assertIn("GRANT EXECUTE ON dbo.usp_EquipmentAllocation_List TO SocietasAppRole", CORE_PERMISSIONS)
         self.assertIn("DB_NAME() <> N'Societas_Import'", MY_CLUB_MIGRATION)
         self.assertNotRegex(MY_CLUB_MIGRATION, r"(?im)^\s*(DROP\s+(TABLE|DATABASE)|TRUNCATE\s+TABLE)")
+
+    def test_event_submission_keeps_server_authorization_and_reports_eligibility(self):
+        self.assertIn("AS CanSubmit", CORE_SCHEMA)
+        self.assertIn("e.CreatedByUserID=@ActorUserID", CORE_SCHEMA)
+        self.assertIn("r.RoleName=N'Club Representative'", CORE_SCHEMA)
+        self.assertIn("m.MembershipType=N'Representative'", CORE_SCHEMA)
+        self.assertIn("e.Status=N'Draft'", CORE_SCHEMA)
+        self.assertIn('event.CanSubmit === true', EVENTS_JS)
+        save_draft = CORE_SCHEMA.split("ALTER PROCEDURE dbo.usp_Event_SaveDraft", 1)[1].split("ALTER PROCEDURE dbo.usp_Event_Submit", 1)[0]
+        submit = CORE_SCHEMA.split("ALTER PROCEDURE dbo.usp_Event_Submit", 1)[1].split("ALTER PROCEDURE dbo.usp_Event_Cancel", 1)[0]
+        self.assertNotIn("DATEADD(DAY,7", save_draft)
+        self.assertIn("DATEADD(DAY,7", submit)
+        self.assertIn("52388", submit)
+        self.assertIn('name="eventTypeId" id="event-type-id"', EVENTS_HTML)
+        self.assertNotIn('name="clubId"', EVENTS_HTML)
+        self.assertIn('api("/api/my-club")', EVENTS_JS)
+        self.assertIn('api("/api/event-types")', EVENTS_JS)
+        self.assertIn("EventTypeID,EventTypeName,Description,IsActive", CORE_SCHEMA)
+        self.assertIn('"usp_Club_RepresentativeCurrent"', CORE_REPOSITORY)
+        self.assertIn("_event_payload(club_id=club_id)", CORE_ROUTES)
+        self.assertIn("USE Sociates_Import;", CORE_PERMISSIONS)
+        self.assertIn("GRANT EXECUTE ON dbo.usp_Club_RepresentativeCurrent TO SocietasAppRole", CORE_PERMISSIONS)
+        self.assertIn("DATABASE=${DB_NAME:-Sociates_Import}", COMPOSE)
+        self.assertIn("DB_NAME=Sociates_Import", ENV_EXAMPLE)
+        self.assertIn("DB_NAME()<>N'Societas'", EVENT_SUBMIT_MIGRATION)
+        self.assertIn("BackupVerified", EVENT_SUBMIT_MIGRATION)
+        self.assertNotRegex(EVENT_SUBMIT_MIGRATION, r"(?im)^\s*(DROP\s+(TABLE|DATABASE)|TRUNCATE\s+TABLE)")
+        self.assertIn("USE Sociates_Import", EVENT_SUBMIT_IMPORT_MIGRATION)
+        self.assertIn("DB_NAME()<>N'Sociates_Import'", EVENT_SUBMIT_IMPORT_MIGRATION)
+        self.assertIn("DATEADD(DAY,7", EVENT_SUBMIT_IMPORT_MIGRATION)
+        self.assertIn("BackupVerified", EVENT_SUBMIT_IMPORT_MIGRATION)
+        self.assertNotRegex(EVENT_SUBMIT_IMPORT_MIGRATION, r"(?im)^\s*(DROP\s+(TABLE|DATABASE)|TRUNCATE\s+TABLE)")
 
 
 if __name__ == "__main__":

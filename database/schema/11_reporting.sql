@@ -3,7 +3,7 @@
   Run after A01-A10. Views are internal to EXECUTE-only report procedures so that
   callers cannot bypass the actor/club visibility checks by selecting a view.
 */
-USE Societas;
+USE Societas_Import;
 GO
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;

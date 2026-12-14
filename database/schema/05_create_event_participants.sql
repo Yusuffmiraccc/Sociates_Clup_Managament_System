@@ -4,7 +4,7 @@
   Duplicate registration is prevented by UNIQUE(EventID, UserID). Cancelled
   registrations retain the same row and can be reactivated by updating Status.
 */
-USE Societas;
+USE Societas_Import;
 GO
 IF OBJECT_ID(N'dbo.Users', N'U') IS NULL OR COL_LENGTH(N'dbo.Users', N'UserID') IS NULL
     THROW 51000, 'Stage 05 requires dbo.Users(UserID); no changes applied.', 1;

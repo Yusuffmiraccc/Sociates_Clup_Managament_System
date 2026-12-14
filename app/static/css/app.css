@@ -139,3 +139,23 @@ th { background: #f3f7f8; }
   cursor: wait;
   opacity: 0.65;
 }
+
+
+.form-notice {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--border-color, #d4d4d4);
+  border-radius: 8px;
+  background: var(--surface-muted, #f5f7f8);
+  line-height: 1.6;
+}
+
+.form-notice ul {
+  margin-bottom: 0;
+  padding-left: 1.25rem;
+}
+
+#event-club-name[readonly] {
+  cursor: not-allowed;
+  opacity: 0.85;
+}

@@ -1,6 +1,6 @@
 /* A10 append-only audit trail. Requires the existing Users/roles/application role.
    Apply only after a verified Societas backup. SQL Server 2016+ compatible. */
-USE Societas;
+USE Societas_Import;
 GO
 SET NOCOUNT ON;
 SET XACT_ABORT ON;

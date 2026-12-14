@@ -30,7 +30,7 @@ Kök dizinde `.env.example` dosyasını `.env` olarak kopyalayın ve güçlü de
 | `MSSQL_SA_PASSWORD` | SQL Server `sa` şifresi |
 | `DB_USER` | Uygulama veritabanı kullanıcısı (ör. `SocietasAppLogin`) |
 | `DB_PASSWORD` | Uygulama veritabanı şifresi |
-| `DB_NAME` | Veritabanı adı (ör. `Societas`) |
+| `DB_NAME` | Veritabanı adı (ör. `Sociates_Import`) |
 | `DB_HOST_PORT` | Ana makine üzerinden SQL portu (ör. `14335`) |
 | `SOCIETAS_SECRET_KEY` | Flask secret key (en az 32 bayt) |
 | `SOCIETAS_DB_CONNECTION` | ODBC bağlantı dizesi (Docker/web içinde kullanılır) |
@@ -101,7 +101,7 @@ node --check app/static/js/participants.js
 node --check app/static/js/definitions.js
 node --check app/static/js/events.js
 node --check app/static/js/allocations.js
-# Live SQL test suites write fixtures; follow docs/ASAMA_09_KULLANIM.md for isolated setup. Do not point them at Societas_Import.
+# Live SQL test suites write fixtures; follow docs/ASAMA_09_KULLANIM.md for isolated setup. Do not point them at Sociates_Import.
 ```
 
 ## Aşama Durumu Özeti

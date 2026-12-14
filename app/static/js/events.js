@@ -65,9 +65,7 @@
   }
 
   function showMessage(text) {
-    if (message) {
-      message.textContent = text;
-    }
+    if (message) message.textContent = text;
   }
 
   async function performAction(button, label, action) {
@@ -90,9 +88,7 @@
     button.type = "button";
     button.textContent = label;
 
-    if (className) {
-      button.className = className;
-    }
+    if (className) button.className = className;
 
     button.addEventListener("click", () => {
       performAction(button, label, action);
@@ -110,7 +106,6 @@
       `${event.Title} — ${STATUS_LABELS[status] || status}`;
 
     const info = document.createElement("p");
-
     const eventType =
       event.EventTypeName || event.EventType || "Tür belirtilmemiş";
 
@@ -135,7 +130,6 @@
       item.append(note);
     }
 
-    // Koordinatör: gönderilmiş başvuruları değerlendirir.
     if (mode === "coordinator-pending" && status === "Submitted") {
       addAction(item, "Onayla", () =>
         api(`/api/events/${event.EventID}/review`, "POST", {
@@ -170,9 +164,8 @@
       );
     }
 
-    // Kulüp temsilcisi: etkinlik işlemleri.
     if (mode === "representative") {
-      if (status === "Draft") {
+      if (status === "Draft" && event.CanSubmit === true) {
         addAction(item, "Başvuruyu Gönder", () =>
           api(`/api/events/${event.EventID}/submit`, "POST", {})
         );
@@ -193,7 +186,6 @@
         );
       }
 
-      // Yalnızca iptal edilmiş etkinlikler silinebilir.
       if (status === "Cancelled") {
         addAction(
           item,
@@ -289,6 +281,64 @@
     }
   }
 
+  async function loadEventFormOptions() {
+    const form = document.querySelector("#event-form");
+    if (!form) return;
+
+    const clubInput = document.querySelector("#event-club-name");
+    const typeSelect = document.querySelector("#event-type-id");
+    const submitButton = form.querySelector('button[type="submit"]');
+
+    if (submitButton) submitButton.disabled = true;
+
+    try {
+      const [clubData, typeData] = await Promise.all([
+        api("/api/my-club"),
+        api("/api/event-types"),
+      ]);
+
+      const club = clubData.club;
+
+      if (!club || !club.ClubID || !club.ClubName) {
+        throw new Error(
+          "Hesabınıza bağlı aktif temsilci kulübü bulunamadı."
+        );
+      }
+
+      clubInput.value = club.ClubName;
+
+      typeSelect.replaceChildren();
+
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "Etkinlik türü seçin";
+      typeSelect.append(placeholder);
+
+      const eventTypes = Array.isArray(typeData.eventTypes)
+        ? typeData.eventTypes
+        : [];
+
+      eventTypes
+        .filter((type) => type.IsActive === true)
+        .forEach((type) => {
+          const option = document.createElement("option");
+          option.value = String(type.EventTypeID);
+          option.textContent = type.EventTypeName;
+          typeSelect.append(option);
+        });
+
+      if (typeSelect.options.length === 1) {
+        throw new Error("Aktif etkinlik türü bulunamadı.");
+      }
+    } catch (error) {
+      clubInput.value = "Kulüp bilgisi yüklenemedi";
+      showMessage(error.message || "Etkinlik formu yüklenemedi.");
+      throw error;
+    } finally {
+      if (submitButton) submitButton.disabled = false;
+    }
+  }
+
   const statusFilter = document.querySelector("#status-filter");
 
   if (statusFilter) {
@@ -298,14 +348,16 @@
   const eventForm = document.querySelector("#event-form");
 
   if (eventForm) {
+    loadEventFormOptions().catch(() => {
+      const button = eventForm.querySelector('button[type="submit"]');
+      if (button) button.disabled = true;
+    });
+
     eventForm.addEventListener("submit", async (event) => {
       event.preventDefault();
 
       const form = event.currentTarget;
-      const submitButton = form.querySelector(
-        'button[type="submit"], button:not([type])'
-      );
-
+      const submitButton = form.querySelector('button[type="submit"]');
       const fields = Object.fromEntries(new FormData(form));
 
       const dateWithSeconds = (value) =>
@@ -316,6 +368,12 @@
       try {
         const start = new Date(fields.startDateTime);
         const end = new Date(fields.endDateTime);
+        const eventTypeId = Number(fields.eventTypeId);
+        const expected = Number(fields.expectedParticipants);
+
+        if (!Number.isInteger(eventTypeId) || eventTypeId < 1) {
+          throw new Error("Lütfen bir etkinlik türü seçin.");
+        }
 
         if (
           Number.isNaN(start.getTime()) ||
@@ -327,16 +385,23 @@
           );
         }
 
+        if (!Number.isInteger(expected) || expected < 1) {
+          throw new Error(
+            "Beklenen katılımcı sayısı en az 1 olmalıdır."
+          );
+        }
+
         await api("/api/events", "POST", {
-          ...fields,
-          clubId: Number(fields.clubId),
-          eventTypeId: Number(fields.eventTypeId),
-          expectedParticipants: Number(fields.expectedParticipants),
+          eventTypeId,
+          title: fields.title.trim(),
+          description: fields.description.trim(),
+          expectedParticipants: expected,
           startDateTime: dateWithSeconds(fields.startDateTime),
           endDateTime: dateWithSeconds(fields.endDateTime),
         });
 
         form.reset();
+        await loadEventFormOptions();
         showMessage("Etkinlik taslağı oluşturuldu.");
         await loadEvents();
       } catch (error) {

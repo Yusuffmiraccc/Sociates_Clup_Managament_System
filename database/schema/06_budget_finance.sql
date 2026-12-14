@@ -6,7 +6,7 @@
   - requests are Pending/Approved/Rejected; partial payments are allowed;
   - only approved expense requests consume available budget.
 */
-USE Societas;
+USE Societas_Import;
 GO
 SET NOCOUNT ON;
 

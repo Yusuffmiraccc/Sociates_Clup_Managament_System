@@ -38,7 +38,7 @@ def main():
         if not password:
             raise SystemExit("Set SOCIETAS_AUDIT_ADMIN_CONNECTION or configure the migration credential in .env.")
         server = "127.0.0.1," + str(env_file.get("DB_HOST_PORT", "14335"))
-        database = str(env_file.get("DB_NAME", "Societas"))
+        database = str(env_file.get("DB_NAME", "Sociates_Import"))
         connection_string = (
             "DRIVER={ODBC Driver 18 for SQL Server};SERVER=" + server
             + ";DATABASE=" + _odbc_value(database) + ";UID=sa;PWD=" + _odbc_value(password)

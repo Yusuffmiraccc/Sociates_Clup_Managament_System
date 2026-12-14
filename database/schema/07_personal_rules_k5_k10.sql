@@ -10,7 +10,7 @@
   HallAllocations has a unique filtered index for one active hall per event;
   capacity therefore comes from that single active hall (no multi-hall sum).
 */
-USE Societas;
+USE Societas_Import;
 GO
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;

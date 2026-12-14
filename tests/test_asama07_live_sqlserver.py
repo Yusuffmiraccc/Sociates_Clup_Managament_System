@@ -1,7 +1,7 @@
 """Live K5-K10 tests against a disposable Societas database and test-only SQL login."""
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 import os
 import re
@@ -68,6 +68,9 @@ class Stage07LiveSqlServerTests(unittest.TestCase):
             cls.event_type = cursor.fetchone()[0]
             test_users = (
                 ("coordinator", "A07 disposable coordinator"),
+                ("representative", "A07 disposable representative"),
+                ("representative_other", "A07 disposable second representative"),
+                ("representative_no_club", "A07 disposable representative without club"),
                 ("participant_a", "A07 disposable participant A"),
                 ("participant_b", "A07 disposable participant B"),
                 ("participant_c", "A07 disposable participant C"),
@@ -80,12 +83,27 @@ class Stage07LiveSqlServerTests(unittest.TestCase):
                 )
                 user_ids[suffix] = cursor.fetchone()[0]
             cls.coordinator = user_ids["coordinator"]
+            cls.representative = user_ids["representative"]
+            cls.representative_other = user_ids["representative_other"]
+            cls.representative_no_club = user_ids["representative_no_club"]
             cls.participant_a = user_ids["participant_a"]
             cls.participant_b = user_ids["participant_b"]
             cls.participant_c = user_ids["participant_c"]
             cursor.execute("INSERT dbo.UserRoles(UserID,RoleID) VALUES(?,?)", cls.coordinator, coordinator_role)
+            cursor.execute("SELECT RoleID FROM dbo.Roles WHERE RoleName=N'Club Representative'")
+            representative_role_row = cursor.fetchone()
+            if representative_role_row is None:
+                raise RuntimeError("Required representative role is missing from the isolated A07 database.")
+            representative_role = representative_role_row[0]
+            for representative_id in (cls.representative, cls.representative_other, cls.representative_no_club):
+                cursor.execute("INSERT dbo.UserRoles(UserID,RoleID) VALUES(?,?)", representative_id, representative_role)
             cursor.execute("SET NOCOUNT ON; INSERT dbo.Clubs(ClubName,Description,IsActive,FoundedDate,AdvisorName) VALUES(?,?,1,'2026-01-01',N'A07 fixture'); SELECT CONVERT(int,SCOPE_IDENTITY())", cls.tag + "_ACTIVE", "A07 isolated test fixture")
             cls.club_a = cursor.fetchone()[0]
+            for representative_id in (cls.representative, cls.representative_other):
+                cursor.execute(
+                    "INSERT dbo.ClubMemberships(ClubID,UserID,MembershipType,IsActive) VALUES(?,?,N'Representative',1)",
+                    cls.club_a, representative_id,
+                )
             cursor.execute("SET NOCOUNT ON; INSERT dbo.Clubs(ClubName,Description,IsActive,FoundedDate,AdvisorName) VALUES(?,?,1,'2026-01-01',N'A07 fixture'); SELECT CONVERT(int,SCOPE_IDENTITY())", cls.tag + "_OTHER", "A07 isolated test fixture")
             cls.club_b = cursor.fetchone()[0]
             cursor.execute("SET NOCOUNT ON; INSERT dbo.Clubs(ClubName,Description,IsActive,FoundedDate,AdvisorName) VALUES(?,?,0,'2026-01-01',N'A07 fixture'); SELECT CONVERT(int,SCOPE_IDENTITY())", cls.tag + "_INACTIVE", "A07 isolated test fixture")
@@ -140,6 +158,7 @@ class Stage07LiveSqlServerTests(unittest.TestCase):
 
                 cls._delete_tagged_events(cursor, tag)
                 cursor.execute(f"DELETE b FROM dbo.ClubBudgets b JOIN dbo.Clubs c ON c.ClubID=b.ClubID WHERE {tagged('c.ClubName')}", tag, tag)
+                cursor.execute(f"DELETE m FROM dbo.ClubMemberships m JOIN dbo.Clubs c ON c.ClubID=m.ClubID WHERE {tagged('c.ClubName')}", tag, tag)
                 cursor.execute(f"DELETE ur FROM dbo.UserRoles ur JOIN dbo.Users u ON u.UserID=ur.UserID WHERE {tagged('u.Email')}", tag, tag)
                 cursor.execute(f"DELETE FROM dbo.Users WHERE {tagged('Email')}", tag, tag)
                 cursor.execute(f"DELETE FROM dbo.Clubs WHERE {tagged('ClubName')}", tag, tag)
@@ -227,6 +246,123 @@ class Stage07LiveSqlServerTests(unittest.TestCase):
             return result
         finally:
             db.close()
+
+    def _draft_event(self, suffix, creator_id, status="Draft", start_offset_days=None):
+        start = (
+            datetime.now().replace(microsecond=0) + timedelta(days=start_offset_days)
+            if start_offset_days is not None
+            else datetime(2099, 6, 1, 10)
+        )
+        end = start + timedelta(hours=2)
+        db = connect()
+        try:
+            cursor = db.cursor()
+            cursor.execute(
+                """INSERT dbo.Events(ClubID,EventTypeID,CreatedByUserID,Title,Description,StartDateTime,EndDateTime,ExpectedParticipants,Status)
+                   VALUES(?,?,?,?,N'A07 submit test',?, ?,10,?)""",
+                self.club_a, self.event_type, creator_id, self.tag + suffix,
+                start, end, status,
+            )
+            event_id = cursor.execute("SELECT EventID FROM dbo.Events WHERE Title=?", self.tag + suffix).fetchone()[0]
+            db.commit()
+            return event_id
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
+    def test_event_submit_enforces_seven_days_but_keeps_near_date_draft(self):
+        event_id = self._draft_event(
+            "_SUBMIT_TOO_SOON", self.representative, start_offset_days=6
+        )
+        with self.assertRaises(pyodbc.Error) as too_soon:
+            db = connect()
+            try:
+                db.cursor().execute("EXEC dbo.usp_Event_Submit ?, ?", event_id, self.representative)
+            finally:
+                db.close()
+        self.assertIn("52388", str(too_soon.exception))
+        self.assertEqual(self._event_status(event_id), "Draft")
+
+    def test_event_submit_accepts_own_draft_and_sets_list_eligibility(self):
+        event_id = self._draft_event("_SUBMIT_SUCCESS", self.representative)
+        db = connect()
+        try:
+            cursor = db.cursor()
+            rows = cursor.execute("EXEC dbo.usp_Event_List ?", self.representative).fetchall()
+            event = next(row for row in rows if row.EventID == event_id)
+            self.assertTrue(event.CanSubmit)
+            row = cursor.execute("EXEC dbo.usp_Event_Submit ?, ?", event_id, self.representative).fetchone()
+            self.assertEqual(row.Status, "Submitted")
+            db.commit()
+            rows = db.cursor().execute("EXEC dbo.usp_Event_List ?", self.representative).fetchall()
+            event = next(row for row in rows if row.EventID == event_id)
+            self.assertFalse(event.CanSubmit)
+        finally:
+            db.close()
+
+    def test_event_submit_rejects_missing_user_role_membership_owner_and_status(self):
+        owned_draft = self._draft_event("_SUBMIT_OTHER_OWNER", self.representative)
+        with self.assertRaises(pyodbc.Error) as other_owner:
+            db = connect()
+            try:
+                db.cursor().execute("EXEC dbo.usp_Event_Submit ?, ?", owned_draft, self.representative_other)
+            finally:
+                db.close()
+        self.assertIn("52385", str(other_owner.exception))
+
+        submitted = self._draft_event("_SUBMIT_ALREADY_SENT", self.representative, status="Submitted")
+        with self.assertRaises(pyodbc.Error) as wrong_status:
+            db = connect()
+            try:
+                db.cursor().execute("EXEC dbo.usp_Event_Submit ?, ?", submitted, self.representative)
+            finally:
+                db.close()
+        self.assertIn("52386", str(wrong_status.exception))
+
+        with self.assertRaises(pyodbc.Error) as no_role:
+            db = connect()
+            try:
+                db.cursor().execute("EXEC dbo.usp_Event_Submit ?, ?", owned_draft, self.coordinator)
+            finally:
+                db.close()
+        self.assertIn("52383", str(no_role.exception))
+
+        with self.assertRaises(pyodbc.Error) as no_membership:
+            db = connect()
+            try:
+                db.cursor().execute("EXEC dbo.usp_Event_Submit ?, ?", owned_draft, self.representative_no_club)
+            finally:
+                db.close()
+        self.assertIn("52383", str(no_membership.exception))
+
+        db = connect()
+        try:
+            cursor = db.cursor()
+            cursor.execute("UPDATE dbo.Users SET IsActive=0 WHERE UserID=?", self.representative)
+            with self.assertRaises(pyodbc.Error) as inactive:
+                cursor.execute("EXEC dbo.usp_Event_Submit ?, ?", owned_draft, self.representative)
+            self.assertIn("52382", str(inactive.exception))
+        finally:
+            db.rollback()
+            db.close()
+
+        with self.assertRaises(pyodbc.Error) as inactive:
+            db = connect()
+            try:
+                db.cursor().execute("EXEC dbo.usp_Event_Submit ?, ?", owned_draft, 2147483000)
+            finally:
+                db.close()
+        self.assertIn("52382", str(inactive.exception))
+
+        with self.assertRaises(pyodbc.Error) as missing:
+            db = connect()
+            try:
+                db.cursor().execute("EXEC dbo.usp_Event_Submit ?, ?", 2147483000, self.representative)
+            finally:
+                db.close()
+        self.assertIn("52384", str(missing.exception))
 
     def _register(self, event_id, user_id):
         db = connect()

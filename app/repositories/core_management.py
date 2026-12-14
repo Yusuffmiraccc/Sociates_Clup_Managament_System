@@ -46,6 +46,13 @@ class CoreManagementRepository:
     def clubs(self, actor):
         return self._call("usp_Club_List", (actor,), many=True)
 
+    def representative_clubs(self, actor):
+        return self._call(
+            "usp_Club_RepresentativeCurrent",
+            (actor,),
+            many=True,
+        )
+
     def save_club(
         self, actor, club_id, name, description, founded, advisor, active
     ):
