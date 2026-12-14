@@ -78,19 +78,21 @@ Ek kabul turu (2026-11-25):
 
 ### Tekrarlanabilir komutlar
 
+> SQL test komutları yalnızca `Societas_A06_Test` üzerinde çalışır. Betikler test veritabanını otomatik oluşturmaz; DBA disposable test DB'sini önceden hazırlamalıdır. `Societas` ve `Societas_Import` hedefleri reddedilir.
+
 ```powershell
 sqlcmd -S '(localdb)\MSSQLLocalDB' -E -d Societas -b -i database/schema/06_budget_finance.sql
-sqlcmd -S '(localdb)\MSSQLLocalDB' -E -d Societas -b -i database/tests/06_setup_finance_test_data.sql
-sqlcmd -S '(localdb)\MSSQLLocalDB' -E -d Societas -b -i database/tests/06_verify_finance.sql
+sqlcmd -S '(localdb)\MSSQLLocalDB' -E -d Societas_A06_Test -b -i database/tests/06_setup_finance_test_data.sql
+sqlcmd -S '(localdb)\MSSQLLocalDB' -E -d Societas_A06_Test -b -i database/tests/06_verify_finance.sql
 ```
 
 Sonra `06_approve_concurrent_a.sql` ve `06_approve_concurrent_b.sql` dosyalarını iki ayrı terminalde eşzamanlı çalıştırın; aynı şekilde `06_pay_concurrent_a/b.sql` ve `06_pay_same_key_concurrent_a/b.sql` çiftlerini çalıştırın. Ardından:
 
 ```powershell
-sqlcmd -S '(localdb)\MSSQLLocalDB' -E -d Societas -b -i database/tests/06_assert_concurrency.sql
-sqlcmd -S '(localdb)\MSSQLLocalDB' -E -d Societas -b -i database/tests/06_verify_draft_and_overrun.sql
-sqlcmd -S '(localdb)\MSSQLLocalDB' -E -d Societas -b -i database/tests/06_verify_finance_checks.sql
-sqlcmd -S '(localdb)\MSSQLLocalDB' -E -d Societas -b -i database/tests/06_cleanup_finance_test_data.sql
+sqlcmd -S '(localdb)\MSSQLLocalDB' -E -d Societas_A06_Test -b -i database/tests/06_assert_concurrency.sql
+sqlcmd -S '(localdb)\MSSQLLocalDB' -E -d Societas_A06_Test -b -i database/tests/06_verify_draft_and_overrun.sql
+sqlcmd -S '(localdb)\MSSQLLocalDB' -E -d Societas_A06_Test -b -i database/tests/06_verify_finance_checks.sql
+sqlcmd -S '(localdb)\MSSQLLocalDB' -E -d Societas_A06_Test -b -i database/tests/06_cleanup_finance_test_data.sql
 ```
 
 Gerçek API entegrasyon testi için fixture’lar kurulu olmalı. PowerShell’de şu komutlarla çalıştırılır:
@@ -170,12 +172,12 @@ Son cleanup sonrası sayımlar: `ClubBudgets=0`, `ExpenseRequests=0`, `Payments=
 
 # Standart ve canlı testler
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
-$env:SOCIETAS_RUN_SQLSERVER_TESTS = '1'
-$env:SOCIETAS_DB_CONNECTION = 'DRIVER={ODBC Driver 18 for SQL Server};SERVER=(localdb)\MSSQLLocalDB;DATABASE=Societas;Trusted_Connection=yes;Encrypt=no;'
-.\.venv\Scripts\python.exe -m unittest discover -s tests -p 'test_asama07_live_sqlserver.py' -v
-sqlcmd -S '(localdb)\MSSQLLocalDB' -E -d Societas -b -i database/tests/06_setup_finance_test_data.sql
+# A06 live test: set SOCIETAS_RUN_SQLSERVER_TESTS=1 only after both
+# SOCIETAS_DB_CONNECTION and SOCIETAS_TEST_FIXTURE_CONNECTION target
+# Societas_A06_Test with Encrypt=yes and TrustServerCertificate=no.
 .\.venv\Scripts\python.exe -m unittest discover -s tests -p 'test_finance_live_sqlserver.py' -v
-sqlcmd -S '(localdb)\MSSQLLocalDB' -E -d Societas -b -i database/tests/06_cleanup_finance_test_data.sql
+# A07 live tests require the isolated a07-db,1433 Compose environment;
+# follow docs/ASAMA_09_KULLANIM.md. Do not point either suite at Societas or Import.
 ```
 
 Güvenlik hesabı ayrıntısı: [veritabanı app hesabı raporu](VERITABANI_UYGULAMA_HESABI_GUVENLIK.md).

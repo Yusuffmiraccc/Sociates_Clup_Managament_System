@@ -9,6 +9,7 @@ __pycache__/
 # Environment variables and secrets
 .env
 .env.*
+!.env.example
 
 # Testing and coverage
 .pytest_cache/
@@ -29,3 +30,6 @@ database/backups/*.ldf
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Local development TLS certificates and private keys
+/certs/dev/

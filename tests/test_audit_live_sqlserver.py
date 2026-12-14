@@ -11,6 +11,10 @@ from flask import g, session
 
 from app import create_app
 from app.repositories.participants import connect
+from _sqlserver_safety import require_connection_target, require_current_database, require_strict_tls
+
+
+TEST_DATABASE = "Societas_A10_Test"
 
 
 @unittest.skipUnless(os.environ.get("SOCIETAS_RUN_A10_SQLSERVER_TESTS") == "1",
@@ -23,9 +27,19 @@ class LiveAuditSqlServerTests(unittest.TestCase):
         cls.secret = os.environ.get("SOCIETAS_SECRET_KEY")
         if not cls.fixture_connection or not cls.app_connection or not cls.secret:
             raise unittest.SkipTest("explicit fixture/app SQL connections and Flask secret are required")
+        require_connection_target(cls.fixture_connection, TEST_DATABASE, label="A10 fixture")
+        require_connection_target(cls.app_connection, TEST_DATABASE, label="A10 application")
+        require_strict_tls(cls.fixture_connection, label="A10 fixture")
+        require_strict_tls(cls.app_connection, label="A10 application")
+        app_db = pyodbc.connect(cls.app_connection, autocommit=True)
+        try:
+            require_current_database(app_db, TEST_DATABASE, label="A10 application")
+        finally:
+            app_db.close()
         cls.tag = "CODEX_A10_" + uuid.uuid4().hex + "_"
         cls.app = create_app({"SECRET_KEY": cls.secret})
         with closing(pyodbc.connect(cls.fixture_connection, autocommit=False)) as db:
+            require_current_database(db, TEST_DATABASE, label="A10 fixture")
             c = db.cursor()
             c.execute("SELECT COUNT(*) FROM dbo.Users WHERE LEFT(Email,LEN(?))=? OR LEFT(FullName,LEN(?))=?", cls.tag, cls.tag, cls.tag, cls.tag)
             if c.fetchone()[0]:
@@ -47,7 +61,10 @@ class LiveAuditSqlServerTests(unittest.TestCase):
     def tearDownClass(cls):
         if not getattr(cls, "fixture_connection", None) or not getattr(cls, "tag", None):
             return
+        require_connection_target(cls.fixture_connection, TEST_DATABASE, label="A10 cleanup")
+        require_strict_tls(cls.fixture_connection, label="A10 cleanup")
         with closing(pyodbc.connect(cls.fixture_connection, autocommit=False)) as db:
+            require_current_database(db, TEST_DATABASE, label="A10 cleanup")
             c = db.cursor()
             c.execute("DELETE d FROM dbo.ClubDecisions d JOIN dbo.Clubs cl ON cl.ClubID=d.ClubID WHERE LEFT(cl.ClubName,LEN(?))=? AND LEFT(d.Title,LEN(?))=?", cls.tag, cls.tag, cls.tag, cls.tag)
             c.execute("DELETE cm FROM dbo.ClubMemberships cm JOIN dbo.Users u ON u.UserID=cm.UserID WHERE LEFT(u.Email,LEN(?))=?", cls.tag, cls.tag)
@@ -64,7 +81,13 @@ class LiveAuditSqlServerTests(unittest.TestCase):
         with self.app.test_request_context("/a10-test"):
             session["user_id"] = self.actor_id
             g.audit_correlation_id = str(correlation_id)
-            return connect()
+            db = connect()
+            try:
+                require_current_database(db, TEST_DATABASE, label="A10 application")
+            except Exception:
+                db.close()
+                raise
+            return db
 
     def test_signed_actor_write_rollback_and_direct_impersonation_denial(self):
         correlation = uuid.uuid4()
@@ -107,6 +130,7 @@ class LiveAuditSqlServerTests(unittest.TestCase):
 
         forged = pyodbc.connect(self.app_connection, autocommit=False)
         try:
+            require_current_database(forged, TEST_DATABASE, label="A10 application")
             c = forged.cursor()
             for key, value in (("societas_actor_kind", "USER"), ("societas_actor_id", self.actor_id),
                                ("societas_correlation_id", str(uuid.uuid4())),
@@ -123,6 +147,7 @@ class LiveAuditSqlServerTests(unittest.TestCase):
     def test_app_login_has_no_direct_audit_storage_permissions(self):
         db = pyodbc.connect(self.app_connection, autocommit=False)
         try:
+            require_current_database(db, TEST_DATABASE, label="A10 application")
             c = db.cursor()
             statements = (
                 "SELECT TOP(0) * FROM dbo.AuditLogs",

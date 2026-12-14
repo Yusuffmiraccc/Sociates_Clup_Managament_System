@@ -17,6 +17,7 @@ import pyodbc
 from dotenv import dotenv_values
 
 from app.audit import create_signed_context
+from _sqlserver_safety import require_connection_target, require_current_database, require_strict_tls
 
 
 RUN_LIVE = os.environ.get("SOCIETAS_RUN_A11_SQLSERVER_TESTS") == "1"
@@ -32,6 +33,12 @@ class LiveReportingSqlServerTests(unittest.TestCase):
         cls.connection_string = os.environ.get("SOCIETAS_A11_TEST_CONNECTION")
         if not cls.connection_string:
             raise unittest.SkipTest("explicit Societas_A11_Test connection is required")
+        require_connection_target(
+            cls.connection_string,
+            "Societas_A11_Test",
+            label="A11 reporting acceptance",
+        )
+        require_strict_tls(cls.connection_string, label="A11 reporting acceptance")
         env = dotenv_values(Path(__file__).resolve().parents[1] / ".env")
         cls.secret = os.environ.get("SOCIETAS_SECRET_KEY") or env.get("SOCIETAS_SECRET_KEY")
         if not cls.secret or cls.secret.startswith("replace-with-"):
@@ -40,14 +47,12 @@ class LiveReportingSqlServerTests(unittest.TestCase):
 
     def _connect_test_db(self):
         db = pyodbc.connect(self.connection_string, autocommit=False)
-        cursor = db.cursor()
-        cursor.execute("SELECT DB_NAME()")
-        active_database = cursor.fetchone()[0]
-        if active_database != "Societas_A11_Test":
-            db.rollback()
+        try:
+            require_current_database(db, "Societas_A11_Test", label="A11 reporting acceptance")
+        except Exception:
             db.close()
-            self.fail("Refusing SQL work: active database is not Societas_A11_Test")
-        return db, cursor
+            raise
+        return db, db.cursor()
 
     def _assert_test_database(self, cursor):
         cursor.execute("SELECT DB_NAME()")

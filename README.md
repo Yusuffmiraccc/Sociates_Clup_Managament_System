@@ -91,6 +91,7 @@ $env:SOCIETAS_DB_CONNECTION="DRIVER={ODBC Driver 18 for SQL Server};..."
 ## Test Komutları
 
 ```powershell
+.\.venv\Scripts\python.exe -m pytest -p no:cacheprovider .\tests -q -rs
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 .\.venv\Scripts\python.exe -m compileall -q app tests
 node --check app/static/js/collaborations.js
@@ -100,8 +101,7 @@ node --check app/static/js/participants.js
 node --check app/static/js/definitions.js
 node --check app/static/js/events.js
 node --check app/static/js/allocations.js
-$env:SOCIETAS_RUN_SQLSERVER_TESTS = '1'
-.\.venv\Scripts\python.exe -m unittest discover -s tests -p test_asama07_live_sqlserver.py -v
+# Live SQL test suites write fixtures; follow docs/ASAMA_09_KULLANIM.md for isolated setup. Do not point them at Societas_Import.
 ```
 
 ## Aşama Durumu Özeti
@@ -117,17 +117,22 @@ $env:SOCIETAS_RUN_SQLSERVER_TESTS = '1'
 | A06 | Bütçe, gider talebi, onay, ödeme, idempotency | ✅ Kabul Edildi |
 | A07 | K5–K10 kişisel iş kuralları | ✅ Tamamlandı |
 | A08 | Kulüpler arası iş birliği, davet, görev yönetimi | ✅ Tamamlandı |
-| A09 | Kurumsal hafıza, belge/karar/görev/devir teslim | ⚠️ Kısmen Tamamlandı (canlı testler tekrar edilmeli) |
-| A11 | Salon, kulüp/etkinlik, bütçe/gider ve ekipman rapor SQL katmanı | ⚠️ SQL nesneleri eklendi; canlı doğrulama ve A12 ekran entegrasyonu bekliyor |
+| A09 | Kurumsal hafıza, belge/karar/görev/devir teslim | ✅ İzole canlı test 1/1 geçti; tarayıcı kabul senaryosu ayrıca bekliyor |
+| A11 | Salon, kulüp/etkinlik, bütçe/gider ve ekipman rapor SQL katmanı | ✅ İzole canlı test 1/1 geçti; tarayıcı kabul senaryosu ayrıca bekliyor |
 
 ### Açık İşler (BLOCKED / Eksik)
 
 - **SQL Server 2016** doğrulaması: hedef runtime mevcut değil; tüm doğrulamalar SQL Server 2025 / compatibility 170 üzerinden yapıldı.
 - **Mevcut kullanıcı hash/parola sıfırlaması:** bazı kullanıcı hashleri Werkzeug formatında değil; login reddedebilir.
-- **A09 canlı testleri:** Docker Desktop / SQL Server ve Flask web servisi başlatılarak `SOCIETAS_RUN_SQLSERVER_TESTS=1` ile tekrar çalıştırılmalı.
+- **A09 tarayıcı E2E:** izole canlı SQL testi 1/1 geçti; gerçek kullanıcı tarayıcı akışı bu denetimde çalıştırılmadı.
+- **A11 tarayıcı E2E:** izole canlı raporlama SQL testi 1/1 geçti; gerçek kullanıcı tarayıcı akışı bu denetimde çalıştırılmadı.
 - **Tarayıcı GUI E2E testleri:** A08 ve A09 için gerçek tarayıcı otomasyonu henüz çalıştırılmadı.
 - **A00–A04:** `scripts/setup_database.ps1` yeni DB için Windows integrated-auth migration zinciri sağlar; SQL Server 2016 SP1 ve Docker SQL authentication üzerinde canlı kurulum henüz doğrulanmadı.
 - **A01–A04 canlı kabulü:** iş akışları için birim/API testleri mevcut; prosedür oluşturma, yetki sınırları ve tahsis eşzamanlılığı SQL Server üzerinde henüz çalıştırılmadı.
+- **A08 canlı kabulü:** uygulama/SQL bileşenleri mevcut; bu güncel denetimde ayrı A08 canlı SQL kabul grubu çalıştırılmadı.
+- **My Club canlı E2E:** route ve role policy testleri geçti; tarayıcı üzerinden izole SQL senaryosu henüz çalıştırılmadı.
+
+Güncel denetim kanıtı ve Aşama 1 kararı için `reports/SOCIETAS_ASAMA_1_DOGRULAMA_KAYDI.md` ve `docs/SOCIETAS_ASAMA_1_TEKNIK_RAPOR.docx` dosyalarına bakın. Aşama 1 bu denetimde açık bırakılmıştır.
 
 ## Güvenlik Notları
 

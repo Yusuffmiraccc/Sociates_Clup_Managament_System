@@ -22,3 +22,12 @@ class AuthRepository:
             return int(row[0]) if check_password_hash(row[1], password) else None
         except (ValueError, TypeError):
             return None
+
+    def current_roles(self):
+        """Resolve the active actor's current roles through its signed SQL context."""
+        with self.connection_factory() as db:
+            cursor = db.cursor()
+            cursor.execute("EXEC dbo.usp_Auth_CurrentRoles")
+            roles = [row[0] for row in cursor.fetchall()]
+            db.commit()
+            return roles

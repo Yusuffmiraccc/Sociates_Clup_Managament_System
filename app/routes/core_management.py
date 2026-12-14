@@ -256,6 +256,11 @@ def save_equipment():
 def list_allocations(): return _run(lambda actor: {"allocations": _repo().allocations(actor)})
 
 
+@core.get("/resources/equipment-allocations")
+def list_equipment_allocations():
+    return _run(lambda actor: {"allocations": _repo().equipment_allocations(actor)})
+
+
 @core.post("/events/<event_id>/hall")
 def allocate_hall(event_id):
     event_id, hall_id = _id(event_id), _id(_body().get("hallId"))

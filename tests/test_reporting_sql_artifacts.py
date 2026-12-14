@@ -66,8 +66,8 @@ class ReportingSqlArtifactTests(unittest.TestCase):
 
     def test_live_acceptance_requires_and_rechecks_exact_test_database(self):
         self.assertIn("SOCIETAS_A11_TEST_CONNECTION", LIVE_TEST)
-        self.assertIn('cursor.execute("SELECT DB_NAME()")', LIVE_TEST)
-        self.assertIn('if active_database != "Societas_A11_Test":', LIVE_TEST)
+        self.assertIn('require_connection_target(', LIVE_TEST)
+        self.assertIn('require_current_database(db, "Societas_A11_Test"', LIVE_TEST)
         self.assertIn('self.assertEqual(cursor.fetchone()[0], "Societas_A11_Test")', LIVE_TEST)
         self.assertIn("self._assert_test_database(cursor)", LIVE_TEST)
 

@@ -42,7 +42,10 @@ class CorporateMemoryApiTests(unittest.TestCase):
     def test_page_and_api_require_login(self):
         self.assertEqual(self.client.get("/club-memory").status_code,302)
         self.assertEqual(self.client.get("/api/memory/tasks?clubId=2").status_code,401)
-        self.login(); self.assertEqual(self.client.get("/club-memory").status_code,200)
+        self.login()
+        response=self.client.get("/club-memory")
+        self.assertEqual(response.status_code,302)
+        self.assertEqual(response.headers["Location"],"/my-club")
     def test_list_uses_valid_club_and_session_actor(self):
         self.login(27)
         self.assertEqual(self.client.get("/api/memory/tasks?clubId=5").status_code,200)

@@ -1,5 +1,6 @@
 /* Live Stage 06 SQL integration tests. Fixtures are removed by 06_cleanup_finance.sql. */
-USE Societas;
+IF DB_NAME() <> N'Societas_A06_Test'
+    THROW 52109, N'A06 SQL test is restricted to Societas_A06_Test.', 1;
 GO
 SET NOCOUNT ON;
 DECLARE @Tag NVARCHAR(40)=N'CODEX_A06_20261125';

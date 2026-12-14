@@ -9,6 +9,10 @@ import pyodbc
 
 from app import create_app
 from app.repositories.participants import connect
+from _sqlserver_safety import require_connection_target, require_current_database, require_strict_tls
+
+
+TEST_DATABASE = "Societas_A06_Test"
 
 
 def fixture_connect():
@@ -20,12 +24,31 @@ def fixture_connect():
     """
     connection_string = os.environ.get("SOCIETAS_TEST_FIXTURE_CONNECTION")
     if not connection_string:
-        return connect()
-    return pyodbc.connect(connection_string, autocommit=False)
+        raise RuntimeError("A06 requires an explicit disposable fixture connection.")
+    require_connection_target(connection_string, TEST_DATABASE, label="A06 fixture")
+    require_strict_tls(connection_string, label="A06 fixture")
+    db = pyodbc.connect(connection_string, autocommit=False)
+    try:
+        require_current_database(db, TEST_DATABASE, label="A06 fixture")
+    except Exception:
+        db.close()
+        raise
+    return db
 
 
 @unittest.skipUnless(os.environ.get("SOCIETAS_RUN_SQLSERVER_TESTS") == "1", "set SOCIETAS_RUN_SQLSERVER_TESTS=1 with A06 SQL fixtures installed")
 class LiveFinanceApiTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        app_connection = os.environ.get("SOCIETAS_DB_CONNECTION")
+        require_connection_target(app_connection, TEST_DATABASE, label="A06 application")
+        require_strict_tls(app_connection, label="A06 application")
+        db = pyodbc.connect(app_connection, autocommit=True)
+        try:
+            require_current_database(db, TEST_DATABASE, label="A06 application")
+        finally:
+            db.close()
+
     def setUp(self):
         connection = fixture_connect()
         try:
@@ -47,7 +70,7 @@ class LiveFinanceApiTests(unittest.TestCase):
             connection.close()
         if len(self.users) != 4 or self.event_id is None:
             self.fail("Run database/tests/06_setup_finance_test_data.sql before this live test.")
-        self.app = create_app({"TESTING": True, "SECRET_KEY": "live-test-only"})
+        self.app = create_app({"TESTING": True, "SECRET_KEY": os.environ["SOCIETAS_SECRET_KEY"]})
         self.client = self.app.test_client()
 
     @staticmethod

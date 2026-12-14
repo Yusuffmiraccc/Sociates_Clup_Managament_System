@@ -33,6 +33,7 @@ class FakeCoreRepository:
     def equipment(self, actor): return self._call("equipment", actor)
     def save_equipment(self, *args): return self._call("save_equipment", *args)
     def allocations(self, actor): return self._call("allocations", actor)
+    def equipment_allocations(self, actor): return self._call("equipment_allocations", actor)
     def allocate_hall(self, *args): return self._call("allocate_hall", *args)
     def release_hall(self, *args): return self._call("release_hall", *args)
     def allocate_equipment(self, *args): return self._call("allocate_equipment", *args)
@@ -54,16 +55,22 @@ class CoreManagementApiTests(unittest.TestCase):
         return getattr(self.client, method)(path, json=json, headers={"X-CSRF-Token": "csrf-test"})
 
     def test_new_pages_require_login_and_render_for_authenticated_users(self):
-        for path in ("/definitions", "/events", "/allocations"):
+        for path in ("/definitions", "/events", "/allocations", "/my-club"):
             self.assertEqual(self.client.get(path).status_code, 302)
         self.login()
-        for path in ("/definitions", "/events", "/allocations"):
+        for path in ("/definitions", "/events", "/allocations", "/my-club"):
             response = self.client.get(path)
             self.assertEqual(response.status_code, 200, path)
 
     def test_api_requires_authenticated_session(self):
         self.assertEqual(self.client.get("/api/clubs").status_code, 401)
         self.assertEqual(self.client.get("/api/events").status_code, 401)
+
+    def test_equipment_allocations_are_listed_through_the_scoped_repository(self):
+        self.login()
+        response = self.client.get("/api/resources/equipment-allocations")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.repo.calls[-1], ("equipment_allocations", (17,)))
 
     def test_club_create_uses_session_actor(self):
         self.login()

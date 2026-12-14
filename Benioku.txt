@@ -1,0 +1,71 @@
+SOCIETAS KULÜP YÖNETİM SİSTEMİ
+Hızlı başlangıç ve proje notları
+Güncelleme: 12.12.2026
+
+1. AMAÇ VE TEKNOLOJİ
+Flask/Jinja2 web uygulaması; SQL Server veritabanı; vanilla JavaScript arayüz.
+Compose servisleri: db (SQL Server), web (Flask/Gunicorn). A07 için compose.a07-test.yaml içindeki a07-db ayrı ve yalıtılmış test SQL instance'ıdır.
+
+2. DOCKER İLE ÇALIŞTIRMA
+Ön koşullar: Docker Desktop Linux containers, SQL Server için kabul edilmiş EULA, ODBC Driver 18 tabanlı web imajı.
+
+a) .env.example dosyasını .env olarak kopyalayın ve gereken güçlü, benzersiz değerleri yerel ortamda girin. Gerçek değerleri Git'e eklemeyin.
+b) Yapılandırmayı doğrulayın: docker compose config --quiet
+c) SQL servisini başlatın: docker compose up -d db
+d) Yeni/boş SQL Server instance'ında database/schema/seed ve database/security betiklerini README.md içindeki sıraya göre yetkili yönetici bağlantısıyla uygulayın. Var olan veritabanında kurulum betiğini tekrar çalıştırmayın; betik sıfırlama aracı değildir.
+e) Uygulamanın en az ayrıcalıklı SQL principal'ını ve denetim imzalama anahtarını DBA yönergeleriyle oluşturun. Anahtar ve parolaları terminal geçmişine veya bu belgeye yazmayın.
+f) Başlangıç koordinatörü ve gerekli başlangıç tanımlarını oluşturun.
+g) Uygulamayı başlatın: docker compose up -d --build
+h) Giriş: http://127.0.0.1:8080/login (WEB_HOST_PORT ayarlanmışsa o port).
+i) Sağlık kontrolleri: /login ve /health/db. İkincisi gerçek DB sorgusu yürütür.
+
+3. EKRANLAR VE ROLLER
+- Login: e-posta/parola ile oturum açma; CSRF koruması.
+- Dashboard: oturumdaki kullanıcı rolüne göre erişim bağlantıları.
+- Kulübüm (/my-club): Club Representative rolünün etkin kulüp üyelik ve kulüp özetini gösterir.
+- Definitions (/definitions): coordinator için kulüp, etkinlik türü, salon ve ekipman tanımları.
+- Events (/events) ve Participants (/participants): etkinlik başvurusu ve katılımcı iş akışları.
+- Allocations (/allocations): salon ve ekipman tahsisleri.
+- Finance (/finance): bütçe, gider, onay ve ödeme iş akışları.
+- Collaborations (/collaborations): kulüpler arası iş birliği, davet ve görevler.
+- Club Memory (/club-memory): belge, karar, görev ve yönetim devri.
+- Reports (/reports): rol kontrollü rapor ekranı.
+
+Uygulama rolleri: Student Affairs Coordinator, Club Representative, Financial Officer. Sayfa/route rol kontrolleri uygulama katmanındadır; kayıt kapsamı ve mutasyon yetkileri SQL prosedürlerinde ayrıca uygulanır. Testlerdeki rol sağlayıcıları üretim yapılandırmasında kullanılmaz.
+
+4. VERİTABANI, MIGRATION VE SEED
+Temiz kurulum yalnızca boş/yeni SQL Server instance'ında yapılmalıdır. Migration sırası ve script listesi README.md içindedir. `scripts/setup_database.ps1` mevcut Societas veritabanı varsa durur; otomatik restore/silme yapmaz. Var olan veritabanına şema uygulamadan önce yedek, sürüm ve DBA onayı prosedürünüzü izleyin.
+
+Ana `db` ile A07 `a07-db` farklı SQL Server instance'larıdır. Canlı entegrasyon testlerini yalnızca test bağlantısı hedefi ve DB adı önceden doğrulandıktan sonra çalıştırın. Ana uygulamanın .env dosyasını test hedefi yapmak için değiştirmeyin. A07 test hazırlığı `scripts/setup_a07_test_database.py` ve `compose.a07-test.yaml` ile yönetilir; A06/A09/A10/A11 testleri için test DB'si açıkça belirtilmelidir.
+
+5. TESTLER VE STATİK KONTROLLER
+Standart paket:
+  .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+
+Canlı SQL grupları yalnızca ayrı test DB'lerinde ve test dosyalarının ön koşulları sağlandığında etkinleştirilir:
+  SOCIETAS_RUN_SQLSERVER_TESTS=1  (A07/A06 testlerinin yönergelerini ayrı ayrı izleyin)
+  SOCIETAS_RUN_A09_SQLSERVER_TESTS=1
+  SOCIETAS_RUN_A10_SQLSERVER_TESTS=1
+  SOCIETAS_RUN_A11_SQLSERVER_TESTS=1
+
+Ek kontroller:
+  docker compose config --quiet
+  docker compose -f compose.a07-test.yaml config --quiet
+  node --check app/static/js/<dosya>.js
+  git diff --check
+
+Her canlı test grubunun raporunda hedef instance ve veritabanı, fixture temizliği, geçme/başarısız/atlanan sayıları yer almalıdır. Skip sonucu başarı değildir.
+
+6. ÖZELLİK DURUMU VE SINIRLAMALAR
+Kulüpler arası iş birliği (A08), kurumsal hafıza/devir (A09), audit (A10), bütçe (A06), kaynak çakışma/kapasite (A07) ve raporlama (A11) için kod/SQL/test kapsamları vardır. Bu teslim tarihindeki canlı entegrasyon test raporunda A06, A07, A09, A10 ve A11 canlı testleri 14/14 geçmiştir. A08 için aynı canlı SQL kabul grubu ve tarayıcı E2E kanıtı bu rapor kapsamında mevcut değildir.
+
+2026-12-12 standart test paketi 118 testte 104 geçti, 14 canlı SQL testi standart modda atlandı, 0 başarısız oldu. Bu 14 test ayrıca izole test veritabanlarında canlı çalıştırılıp geçti. My Club için route/yetki testleri geçmiştir; canlı tarayıcı E2E yapılmamıştır.
+
+Ana canlı veritabanı SQL Server 2025 üzerinde çalışıyor. SQL Server 2016 üzerinde canlı kurulum/test yapılmadı; 2016 uyumluluğu doğrulanmış değildir. Resmî ders gereksinim dosyaları çalışma ağacında bulunmadığından veri sayısı ve kabul koşullarına ilişkin kesin uygunluk beyanı yapılamaz.
+
+17836 SQL Server log hatalarının kök nedeni belirlenmedi. Son görünen kayıtlar 12.12.2026 11:43 UTC; bu yalnızca incelenen aralıkta yeni kayıt görülmediğini gösterir.
+
+7. GÜVENLİK
+.env, parola, imzalama anahtarı, bağlantı dizesi ve kullanıcı verileri bu dosyaya eklenmemelidir. Belgeleri ve raporları Git'e eklemeden önce gizli bilgi kontrolü yapın. Üretim verisini test fixture'ı olarak kullanmayın. Volume veya veritabanı silme/sıfırlama işlemlerini geliştirme kolaylığı için çalıştırmayın.
+
+Güncel denetim sonucu ve kanıtlar: reports/SOCIETAS_ASAMA_1_DOGRULAMA_KAYDI.md ve docs/SOCIETAS_ASAMA_1_TEKNIK_RAPOR.docx.

@@ -4,13 +4,13 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ session['csrf_token'] }}">
   <title>Kulüpler arası iş birliği — Societas</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 </head>
 <body>
+  {% include "_app_header.html" %}
   <main>
     <h1>Kulüpler arası iş birliği</h1>
-    <nav aria-label="Ana modüller"><a href="/definitions">Kulüpler ve tanımlar</a> · <a href="/events">Etkinlikler</a> · <a href="/allocations">Kaynak tahsisi</a> · <a href="/participants">Katılımcılar</a> · <a href="/finance">Bütçe ve finans</a></nav>
-    <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ session['csrf_token'] }}"><button type="submit">Çıkış yap</button></form>
-    <p id="collaboration-message" role="status" aria-live="polite"></p>
+        <p id="collaboration-message" role="status" aria-live="polite"></p>
     <section aria-labelledby="new-collaboration-heading">
       <h2 id="new-collaboration-heading">İş birliği oluştur</h2>
       <form id="collaboration-form">

@@ -1,0 +1,39 @@
+
+<header class="app-header">
+  <span class="brand">Societas</span>
+
+  <nav aria-label="Ana modüller">
+    {% if 'Club Representative' in current_roles %}
+      <a href="{{ url_for('events_page') }}">Etkinlik Başvuruları</a>
+      <a href="{{ url_for('finance_page') }}">Bütçe ve Giderler</a>
+      <a href="{{ url_for('my_club_page') }}">Kulübüm</a>
+    {% endif %}
+
+    {% if 'Student Affairs Coordinator' in current_roles %}
+      <a href="{{ url_for('definitions_page') }}">Tanımlar</a>
+      <a href="{{ url_for('events_page') }}">Etkinlik Başvuruları</a>
+      <a href="{{ url_for('allocations_page') }}">Salon ve Ekipman Tahsisi</a>
+      <a href="{{ url_for('reports_page') }}">Raporlar</a>
+    {% endif %}
+
+    {% if 'Financial Officer' in current_roles %}
+      <a href="{{ url_for('finance_page') }}">Bütçe ve Giderler</a>
+      <a href="{{ url_for('reports_page') }}">Raporlar</a>
+    {% endif %}
+  </nav>
+
+  <div class="account">
+    <span>Kullanıcı #{{ session.get('user_id') }}</span>
+
+    <form method="post" action="{{ url_for('auth.logout') }}">
+      <input
+        type="hidden"
+        name="csrf_token"
+        value="{{ session['csrf_token'] }}"
+      >
+      <button type="submit" class="button-secondary">
+        Çıkış yap
+      </button>
+    </form>
+  </div>
+</header>

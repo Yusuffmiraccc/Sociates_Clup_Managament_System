@@ -8,8 +8,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
  && apt-get update && ACCEPT_EULA=Y apt-get install -y --no-install-recommends msodbcsql18 \
  && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt ./
+COPY certs/dev/ca.crt /usr/local/share/ca-certificates/societas-dev-ca.crt
+RUN update-ca-certificates
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
+COPY scripts/verify_sql_tls.py ./scripts/verify_sql_tls.py
 RUN useradd --system --uid 10001 societas
 RUN install -d -o 10001 -g 10001 /var/lib/societas/documents
 ENV SOCIETAS_DOCUMENT_STORAGE_PATH=/var/lib/societas/documents

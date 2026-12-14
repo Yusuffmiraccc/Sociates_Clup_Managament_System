@@ -22,6 +22,7 @@ GRANT EXECUTE ON dbo.usp_Equipment_List TO SocietasAppRole;
 GRANT EXECUTE ON dbo.usp_Equipment_Save TO SocietasAppRole;
 GRANT EXECUTE ON dbo.usp_Resource_AllocateHall TO SocietasAppRole;
 GRANT EXECUTE ON dbo.usp_HallAllocation_List TO SocietasAppRole;
+GRANT EXECUTE ON dbo.usp_EquipmentAllocation_List TO SocietasAppRole;
 GRANT EXECUTE ON dbo.usp_HallAllocation_Release TO SocietasAppRole;
 GRANT EXECUTE ON dbo.usp_EquipmentAllocation_Save TO SocietasAppRole;
 GRANT EXECUTE ON dbo.usp_EquipmentAllocation_Release TO SocietasAppRole;

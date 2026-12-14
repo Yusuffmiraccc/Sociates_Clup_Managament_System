@@ -37,12 +37,19 @@ connection_string = (
     f"UID={odbc_quote(db_user)};"
     f"PWD={odbc_quote(db_password)};"
     "Encrypt=yes;"
-    "TrustServerCertificate=yes;"
+    "TrustServerCertificate=no;"
+    "HostNameInCertificate=db;"
 )
 
 try:
     with pyodbc.connect(connection_string, autocommit=False) as conn:
         cursor = conn.cursor()
+        cursor.execute("SELECT DB_NAME()")
+        active_database = cursor.fetchone()[0]
+        if active_database != "Societas":
+            raise SystemExit(
+                f"Refusing password update: expected Societas, connected to {active_database}."
+            )
         cursor.execute(
             "SELECT UserID FROM dbo.Users WHERE Email = ? AND IsActive = 1",
             email,

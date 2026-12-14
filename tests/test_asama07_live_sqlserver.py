@@ -1,4 +1,4 @@
-"""Live K5-K10 tests. Requires SOCIETAS_RUN_SQLSERVER_TESTS=1 and LocalDB fixtures."""
+"""Live K5-K10 tests against a disposable Societas database and test-only SQL login."""
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -6,38 +6,89 @@ from decimal import Decimal
 import os
 import re
 import unittest
-import uuid
 
 import pyodbc
 
-from app.repositories.participants import connect
+from app.repositories.participants import connect as app_connect
+from _sqlserver_safety import require_connection_target, require_current_database, require_strict_tls
+
+
+def connect():
+    connection_string = os.environ.get("SOCIETAS_DB_CONNECTION")
+    require_connection_target(
+        connection_string,
+        "Societas",
+        expected_server="a07-db,1433",
+        label="A07 disposable suite",
+    )
+    require_strict_tls(connection_string, label="A07 disposable suite")
+    db = app_connect()
+    try:
+        require_current_database(db, "Societas", label="A07 disposable suite")
+    except Exception:
+        db.close()
+        raise
+    return db
 
 
 @unittest.skipUnless(os.environ.get("SOCIETAS_RUN_SQLSERVER_TESTS") == "1", "set SOCIETAS_RUN_SQLSERVER_TESTS=1 to use the live Societas SQL Server")
 class Stage07LiveSqlServerTests(unittest.TestCase):
+    # Fixed, suite-specific namespace: an interrupted run is cleaned on the next
+    # invocation. A session application lock below serializes concurrent runs.
+    tag = "__CODEX_A07_DISPOSABLE_20261211__"
+    _lock_resource = "Societas:A07:DisposableIntegrationSuite"
+
     @classmethod
     def setUpClass(cls):
-        cls.tag = "__CODEX_A07_20261127_" + uuid.uuid4().hex[:8] + "__"
         cls.prefix = cls.tag
-        cls._cleanup()
-        db = connect()
+        cls._fixture_lock_connection = connect()
+        cls._fixture_lock_acquired = False
         try:
-            cursor = db.cursor()
-            cursor.execute("SELECT MIN(UserID) FROM dbo.Users WHERE IsActive=1")
-            cls.participant_a = cursor.fetchone()[0]
-            cursor.execute("SELECT MIN(u.UserID) FROM dbo.Users u JOIN dbo.UserRoles ur ON ur.UserID=u.UserID JOIN dbo.Roles r ON r.RoleID=ur.RoleID WHERE u.IsActive=1 AND r.RoleName=N'Student Affairs Coordinator'")
-            cls.coordinator = cursor.fetchone()[0]
-            cursor.execute("SELECT MIN(EventTypeID) FROM dbo.EventTypes")
+            lock_cursor = cls._fixture_lock_connection.cursor()
+            lock_cursor.execute(
+                """DECLARE @result int;
+                   EXEC @result=sys.sp_getapplock @Resource=?, @LockMode='Exclusive',
+                        @LockOwner='Session', @LockTimeout=0, @DbPrincipal='public';
+                   IF @result < 0 THROW 52991, N'Another A07 live test run owns the fixture lock.', 1;""",
+                cls._lock_resource,
+            )
+            cls._fixture_lock_connection.commit()
+            cls._fixture_lock_acquired = True
+            cls._cleanup()
+            cursor = cls._fixture_lock_connection.cursor()
+            cursor.execute("SELECT RoleID FROM dbo.Roles WHERE RoleName=N'Student Affairs Coordinator'")
+            role_row = cursor.fetchone()
+            if role_row is None:
+                raise RuntimeError("Required coordinator role is missing from the isolated A07 database.")
+            coordinator_role = role_row[0]
+            cursor.execute(
+                "SET NOCOUNT ON; INSERT dbo.EventTypes(EventTypeName,Description,IsActive) VALUES(?,N'A07 live test fixture',1); SELECT CONVERT(int,SCOPE_IDENTITY())",
+                cls.tag + "_EVENT_TYPE",
+            )
             cls.event_type = cursor.fetchone()[0]
-            cursor.execute("SELECT MIN(UserID) FROM dbo.Users WHERE IsActive=1 AND UserID<>?", cls.participant_a)
-            cls.participant_b = cursor.fetchone()[0]
-            if None in (cls.participant_a, cls.coordinator, cls.event_type, cls.participant_b):
-                raise unittest.SkipTest("Active coordinator, two active users, or EventTypes are missing")
-            cursor.execute("SET NOCOUNT ON; INSERT dbo.Clubs(ClubName,Description,IsActive,FoundedDate,AdvisorName) VALUES(?,?,1,'2026-01-01',N'A07 fixture'); SELECT CONVERT(int,SCOPE_IDENTITY())", cls.tag + "_ACTIVE", "A07 rollback-safe test fixture")
+            test_users = (
+                ("coordinator", "A07 disposable coordinator"),
+                ("participant_a", "A07 disposable participant A"),
+                ("participant_b", "A07 disposable participant B"),
+                ("participant_c", "A07 disposable participant C"),
+            )
+            user_ids = {}
+            for suffix, full_name in test_users:
+                cursor.execute(
+                    "SET NOCOUNT ON; INSERT dbo.Users(FullName,Email,PasswordHash,IsActive) VALUES(?,?,N'A07_TEST_ONLY_HASH',1); SELECT CONVERT(int,SCOPE_IDENTITY())",
+                    full_name, cls.tag + "_" + suffix + "@example.invalid",
+                )
+                user_ids[suffix] = cursor.fetchone()[0]
+            cls.coordinator = user_ids["coordinator"]
+            cls.participant_a = user_ids["participant_a"]
+            cls.participant_b = user_ids["participant_b"]
+            cls.participant_c = user_ids["participant_c"]
+            cursor.execute("INSERT dbo.UserRoles(UserID,RoleID) VALUES(?,?)", cls.coordinator, coordinator_role)
+            cursor.execute("SET NOCOUNT ON; INSERT dbo.Clubs(ClubName,Description,IsActive,FoundedDate,AdvisorName) VALUES(?,?,1,'2026-01-01',N'A07 fixture'); SELECT CONVERT(int,SCOPE_IDENTITY())", cls.tag + "_ACTIVE", "A07 isolated test fixture")
             cls.club_a = cursor.fetchone()[0]
-            cursor.execute("SET NOCOUNT ON; INSERT dbo.Clubs(ClubName,Description,IsActive,FoundedDate,AdvisorName) VALUES(?,?,1,'2026-01-01',N'A07 fixture'); SELECT CONVERT(int,SCOPE_IDENTITY())", cls.tag + "_OTHER", "A07 rollback-safe test fixture")
+            cursor.execute("SET NOCOUNT ON; INSERT dbo.Clubs(ClubName,Description,IsActive,FoundedDate,AdvisorName) VALUES(?,?,1,'2026-01-01',N'A07 fixture'); SELECT CONVERT(int,SCOPE_IDENTITY())", cls.tag + "_OTHER", "A07 isolated test fixture")
             cls.club_b = cursor.fetchone()[0]
-            cursor.execute("SET NOCOUNT ON; INSERT dbo.Clubs(ClubName,Description,IsActive,FoundedDate,AdvisorName) VALUES(?,?,0,'2026-01-01',N'A07 fixture'); SELECT CONVERT(int,SCOPE_IDENTITY())", cls.tag + "_INACTIVE", "A07 rollback-safe test fixture")
+            cursor.execute("SET NOCOUNT ON; INSERT dbo.Clubs(ClubName,Description,IsActive,FoundedDate,AdvisorName) VALUES(?,?,0,'2026-01-01',N'A07 fixture'); SELECT CONVERT(int,SCOPE_IDENTITY())", cls.tag + "_INACTIVE", "A07 isolated test fixture")
             cls.inactive_club = cursor.fetchone()[0]
             cls.halls = []
             for idx in range(24):
@@ -49,17 +100,31 @@ class Stage07LiveSqlServerTests(unittest.TestCase):
             cls.hall_capacity_1 = cursor.fetchone()[0]
             cursor.execute("SET NOCOUNT ON; INSERT dbo.Halls(HallName,Capacity,Location,IsActive) VALUES(?,?,N'A07 test',0); SELECT CONVERT(int,SCOPE_IDENTITY())", cls.tag + "_H_INACTIVE", 100)
             cls.hall_inactive = cursor.fetchone()[0]
-            cursor.execute("SET NOCOUNT ON; INSERT dbo.Users(FullName,Email,PasswordHash,IsActive) VALUES(N'A07 temporary attendee',?,?,1); SELECT CONVERT(int,SCOPE_IDENTITY())", cls.tag + "@example.invalid", "A07_TEST_ONLY_HASH")
-            cls.participant_c = cursor.fetchone()[0]
             cursor.execute("INSERT dbo.ClubBudgets(ClubID,AcademicYear,BudgetAmount) VALUES(?,'2099-2100',1000.00)", cls.club_a)
-            db.commit()
+            cls._fixture_lock_connection.commit()
         except Exception:
-            db.rollback()
-            cls._cleanup()
+            cls._fixture_lock_connection.rollback()
+            try:
+                if cls._fixture_lock_acquired:
+                    cls._cleanup()
+            finally:
+                cls._fixture_lock_connection.close()
             raise
-        finally:
-            db.close()
         cls._hall_index = 0
+
+    @classmethod
+    def _delete_tagged_events(cls, cursor, tag):
+        event_match = "LEFT(e.Title, LEN(?)) = ?"
+        cursor.execute(
+            f"""DELETE p FROM dbo.Payments p
+                JOIN dbo.ExpenseRequests er ON er.ExpenseRequestID=p.ExpenseRequestID
+                JOIN dbo.Events e ON e.EventID=er.EventID
+                WHERE {event_match}""", tag, tag,
+        )
+        cursor.execute(f"DELETE er FROM dbo.ExpenseRequests er JOIN dbo.Events e ON e.EventID=er.EventID WHERE {event_match}", tag, tag)
+        cursor.execute(f"DELETE FROM dbo.EventParticipants WHERE EventID IN (SELECT EventID FROM dbo.Events WHERE LEFT(Title,LEN(?))=?)", tag, tag)
+        cursor.execute(f"DELETE FROM dbo.HallAllocations WHERE EventID IN (SELECT EventID FROM dbo.Events WHERE LEFT(Title,LEN(?))=?)", tag, tag)
+        cursor.execute("DELETE FROM dbo.Events WHERE LEFT(Title,LEN(?))=?", tag, tag)
 
     @classmethod
     def _cleanup(cls):
@@ -70,19 +135,20 @@ class Stage07LiveSqlServerTests(unittest.TestCase):
             db = connect()
             try:
                 cursor = db.cursor()
-                cursor.execute("SELECT EventID FROM dbo.Events WHERE Title LIKE ?", tag + "%")
-                event_ids = [row[0] for row in cursor.fetchall()]
-                if event_ids:
-                    cursor.execute("DELETE FROM dbo.ExpenseRequests WHERE EventID IN (SELECT EventID FROM dbo.Events WHERE Title LIKE ?)", tag + "%")
-                    cursor.execute("DELETE FROM dbo.EventParticipants WHERE EventID IN (SELECT EventID FROM dbo.Events WHERE Title LIKE ?)", tag + "%")
-                    cursor.execute("DELETE FROM dbo.HallAllocations WHERE EventID IN (SELECT EventID FROM dbo.Events WHERE Title LIKE ?)", tag + "%")
-                    cursor.execute("DELETE FROM dbo.Events WHERE Title LIKE ?", tag + "%")
-                cursor.execute("DELETE FROM dbo.ClubBudgets WHERE ClubID IN (SELECT ClubID FROM dbo.Clubs WHERE ClubName LIKE ?)", tag + "%")
-                cursor.execute("DELETE FROM dbo.ClubMemberships WHERE ClubID IN (SELECT ClubID FROM dbo.Clubs WHERE ClubName LIKE ?)", tag + "%")
-                cursor.execute("DELETE FROM dbo.Clubs WHERE ClubName LIKE ?", tag + "%")
-                cursor.execute("DELETE FROM dbo.Halls WHERE HallName LIKE ?", tag + "%")
-                cursor.execute("DELETE FROM dbo.Users WHERE Email=?", tag + "@example.invalid")
+                def tagged(column):
+                    return f"LEFT({column}, LEN(?)) = ?"
+
+                cls._delete_tagged_events(cursor, tag)
+                cursor.execute(f"DELETE b FROM dbo.ClubBudgets b JOIN dbo.Clubs c ON c.ClubID=b.ClubID WHERE {tagged('c.ClubName')}", tag, tag)
+                cursor.execute(f"DELETE ur FROM dbo.UserRoles ur JOIN dbo.Users u ON u.UserID=ur.UserID WHERE {tagged('u.Email')}", tag, tag)
+                cursor.execute(f"DELETE FROM dbo.Users WHERE {tagged('Email')}", tag, tag)
+                cursor.execute(f"DELETE FROM dbo.Clubs WHERE {tagged('ClubName')}", tag, tag)
+                cursor.execute(f"DELETE FROM dbo.Halls WHERE {tagged('HallName')}", tag, tag)
+                cursor.execute(f"DELETE FROM dbo.EventTypes WHERE {tagged('EventTypeName')}", tag, tag)
                 db.commit()
+            except Exception:
+                db.rollback()
+                raise
             finally:
                 db.close()
         except Exception:
@@ -95,18 +161,23 @@ class Stage07LiveSqlServerTests(unittest.TestCase):
             return
         db = connect()
         try:
-            cursor = db.cursor()
-            cursor.execute("DELETE FROM dbo.ExpenseRequests WHERE EventID IN (SELECT EventID FROM dbo.Events WHERE Title LIKE ?)", tag + "%")
-            cursor.execute("DELETE FROM dbo.EventParticipants WHERE EventID IN (SELECT EventID FROM dbo.Events WHERE Title LIKE ?)", tag + "%")
-            cursor.execute("DELETE FROM dbo.HallAllocations WHERE EventID IN (SELECT EventID FROM dbo.Events WHERE Title LIKE ?)", tag + "%")
-            cursor.execute("DELETE FROM dbo.Events WHERE Title LIKE ?", tag + "%")
+            cls._delete_tagged_events(db.cursor(), tag)
             db.commit()
+        except Exception:
+            db.rollback()
+            raise
         finally:
             db.close()
 
     @classmethod
     def tearDownClass(cls):
-        cls._cleanup()
+        try:
+            if getattr(cls, "_fixture_lock_acquired", False):
+                cls._cleanup()
+        finally:
+            lock_connection = getattr(cls, "_fixture_lock_connection", None)
+            if lock_connection is not None:
+                lock_connection.close()
 
     def setUp(self):
         db = connect()
@@ -199,7 +270,7 @@ class Stage07LiveSqlServerTests(unittest.TestCase):
         db = connect()
         try:
             cursor = db.cursor()
-            cursor.execute("EXEC dbo.sp_CancelEvent ?, ?, ?", second, self.coordinator, "A07 release slot")
+            cursor.execute("EXEC dbo.usp_Event_Cancel ?, ?", second, self.coordinator)
             cursor.fetchall()
             db.commit()
         finally:
@@ -353,7 +424,7 @@ class Stage07LiveSqlServerTests(unittest.TestCase):
         db = connect()
         try:
             cursor = db.cursor()
-            cursor.execute("EXEC dbo.sp_CancelEvent ?, ?, ?", cancelled, self.coordinator, "A07 K8 test")
+            cursor.execute("EXEC dbo.usp_Event_Cancel ?, ?", cancelled, self.coordinator)
             cursor.fetchall()
             db.commit()
         finally:

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ session['csrf_token'] }}">
+  <title>Kulübüm — Societas</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+  {% include "_app_header.html" %}
+  <main>
+    <h1>Kulübüm</h1>
+    <p>Etkin kulüp temsilciliği üyelikleriniz ve kulüp bilgileri.</p>
+    <p id="my-club-message" role="status" aria-live="polite"></p>
+    <section id="my-club-list" data-user-id="{{ session['user_id'] }}" aria-label="Kulüp üyeliklerim"></section>
+  </main>
+  <script src="{{ url_for('static', filename='js/my_club.js') }}" defer></script>
+</body>
+</html>

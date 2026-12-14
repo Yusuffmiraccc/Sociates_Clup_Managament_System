@@ -49,6 +49,7 @@ class CoreManagementRepository:
     def save_equipment(self, actor, equipment_id, name, quantity, out_of_service, description, active):
         return self._call("usp_Equipment_Save", (equipment_id, actor, name, quantity, out_of_service, description, active), write=True)
     def allocations(self, actor): return self._call("usp_HallAllocation_List", (actor,), many=True)
+    def equipment_allocations(self, actor): return self._call("usp_EquipmentAllocation_List", (actor,), many=True)
     def allocate_hall(self, actor, event_id, hall_id):
         return self._call("usp_Resource_AllocateHall", (event_id, hall_id, actor), write=True)
     def release_hall(self, actor, event_id): return self._call("usp_HallAllocation_Release", (event_id, actor), write=True)

@@ -1,0 +1,44 @@
+
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Societas</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+
+  {% if 'Student Affairs Coordinator' in current_roles %}
+    <meta http-equiv="refresh" content="0;url={{ url_for('definitions_page') }}">
+  {% elif 'Club Representative' in current_roles %}
+    <meta http-equiv="refresh" content="0;url={{ url_for('events_page') }}">
+  {% elif 'Finance Officer' in current_roles %}
+    <meta http-equiv="refresh" content="0;url={{ url_for('finance_page') }}">
+  {% endif %}
+</head>
+
+<body>
+  {% include "_app_header.html" %}
+
+  <main>
+    {% if 'Student Affairs Coordinator' in current_roles %}
+      <h1>Yönlendiriliyorsunuz...</h1>
+      <p>Tanımlar ekranına yönlendiriliyorsunuz.</p>
+      <a href="{{ url_for('definitions_page') }}">Tanımlar ekranına git</a>
+
+    {% elif 'Club Representative' in current_roles %}
+      <h1>Yönlendiriliyorsunuz...</h1>
+      <p>Etkinlik Başvuruları ekranına yönlendiriliyorsunuz.</p>
+      <a href="{{ url_for('events_page') }}">Etkinlik Başvurularına git</a>
+
+    {% elif 'Finance Officer' in current_roles %}
+      <h1>Yönlendiriliyorsunuz...</h1>
+      <p>Bütçe ve Giderler ekranına yönlendiriliyorsunuz.</p>
+      <a href="{{ url_for('finance_page') }}">Bütçe ve Giderler ekranına git</a>
+
+    {% else %}
+      <h1>Erişim reddedildi</h1>
+      <p>Hesabınıza atanmış geçerli bir rol bulunamadı.</p>
+    {% endif %}
+  </main>
+</body>
+</html>

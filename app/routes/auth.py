@@ -26,7 +26,9 @@ def _csrf():
 
 
 def _safe_next(value):
-    if not value:
+    if not isinstance(value, str) or not value:
+        return url_for("finance_page")
+    if "\\" in value or any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in value):
         return url_for("finance_page")
     parts = urlsplit(value)
     if parts.scheme or parts.netloc or not value.startswith("/") or value.startswith("//"):
@@ -37,8 +39,8 @@ def _safe_next(value):
 @auth.get("/login")
 def login():
     if session.get("user_id"):
-        return redirect(_safe_next(request.args.get("next")))
-    return render_template("login.html", csrf_token=_csrf(), next_url=_safe_next(request.args.get("next")), error=None)
+        return redirect(_safe_next(request.args.get("next") or url_for("dashboard_page")))
+    return render_template("login.html", csrf_token=_csrf(), next_url=_safe_next(request.args.get("next") or url_for("dashboard_page")), error=None)
 
 
 @auth.post("/login")
@@ -49,12 +51,27 @@ def login_post():
         user_id = _repository().authenticate(email, password) if email and password else None
     except pyodbc.Error:
         current_app.logger.exception("Authentication database query failed")
-        return render_template("login.html", csrf_token=_csrf(), next_url=_safe_next(request.form.get("next")), error="Giriş şu anda doğrulanamıyor. Lütfen tekrar deneyin."), 503
+        return render_template("login.html", csrf_token=_csrf(), next_url=_safe_next(request.form.get("next") or url_for("dashboard_page")), error="Giriş şu anda doğrulanamıyor. Lütfen tekrar deneyin."), 503
     if user_id is None:
-        return render_template("login.html", csrf_token=_csrf(), next_url=_safe_next(request.form.get("next")), error="E-posta veya parola hatalı."), 401
-    next_url = _safe_next(request.form.get("next"))
+        return render_template("login.html", csrf_token=_csrf(), next_url=_safe_next(request.form.get("next") or url_for("dashboard_page")), error="E-posta veya parola hatalı."), 401
+    next_url = _safe_next(request.form.get("next") or url_for("dashboard_page"))
     session.clear()
     session["user_id"] = user_id
+    try:
+        from app.authorization import load_current_roles
+        roles = load_current_roles(force=True)
+    except Exception:
+        current_app.logger.exception("Authenticated account role lookup failed")
+        session.clear()
+        g.skip_audit_response = True
+        return render_template("login.html", csrf_token=_csrf(), next_url=next_url,
+                               error="Giriş şu anda doğrulanamıyor. Lütfen tekrar deneyin."), 503
+    if not roles:
+        session.clear()
+        g.skip_audit_response = True
+        return render_template("login.html", csrf_token=_csrf(), next_url=next_url,
+                               error="Bu hesap için etkin bir uygulama rolü tanımlı değil."), 403
+    session["roles"] = roles
     session["csrf_token"] = secrets.token_urlsafe(32)
     session.permanent = True
     try:

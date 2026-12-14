@@ -1,11 +1,19 @@
 <!doctype html>
 <html lang="tr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ session['csrf_token'] }}"><title>Etkinlik başvuruları</title></head>
-<body><main>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ session['csrf_token'] }}"><title>Etkinlik başvuruları</title>  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+  {% include "_app_header.html" %}<main>
   <h1>Etkinlik başvuruları</h1>
-  <nav aria-label="Ana modüller"><a href="/definitions">Kulüpler ve tanımlar</a> · <a href="/allocations">Salon ve ekipman</a> · <a href="/participants">Katılımcılar</a> · <a href="/finance">Bütçe ve finans</a> · <a href="/collaborations">İş birliği</a> · <a href="/club-memory">Kulüp hafızası</a></nav>
-  <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ session['csrf_token'] }}"><button>Çıkış yap</button></form>
-  <p id="message" role="status" aria-live="polite"></p>
+    <p id="message" role="status" aria-live="polite"></p>
   <form id="event-form"><input name="clubId" type="number" min="1" placeholder="Kulüp numarası" required><input name="eventTypeId" type="number" min="1" placeholder="Etkinlik türü numarası" required><input name="title" maxlength="160" placeholder="Başlık" required><textarea name="description" maxlength="2000" placeholder="Açıklama"></textarea><label>Başlangıç <input name="startDateTime" type="datetime-local" required></label><label>Bitiş <input name="endDateTime" type="datetime-local" required></label><input name="expectedParticipants" type="number" min="1" placeholder="Beklenen katılımcı" required><button>Taslak oluştur</button></form>
   <ul id="events"></ul>
-</main><script src="{{ url_for('static', filename='js/events.js') }}" defer></script></body></html>
+  <section aria-labelledby="participant-heading">
+    <h2 id="participant-heading">Katılımcılar</h2>
+    <label for="event-select">Etkinlik</label>
+    <select id="event-select"><option value="">Etkinlik seçin</option></select>
+    <form id="register-form" hidden><button type="submit">Etkinliğe kaydol</button></form>
+    <p id="participant-message" role="status" aria-live="polite"></p>
+    <ul id="participant-list" aria-label="Katılımcılar"></ul>
+  </section>
+</main><script src="{{ url_for('static', filename='js/events.js') }}" defer></script><script src="{{ url_for('static', filename='js/participants.js') }}" defer></script></body></html>

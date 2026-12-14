@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="tr">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Raporlama — Societas</title><link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}"></head>
+<body>
+  {% include "_app_header.html" %}
+  <main>
+  <h1>Raporlama</h1>
+  <p>Sonuçlar mevcut SQL Server rapor yordamlarından alınır ve oturumunuzun veri kapsamına tabidir.</p>
+  <form id="report-form"><label>Rapor türü <select name="report" required><option value="club-events">Kulüp etkinlikleri</option><option value="hall-usage">Salon kullanımı</option><option value="budget-expenses">Bütçe ve giderler</option><option value="equipment-usage">Ekipman kullanımı</option></select></label><div id="report-filters" class="filter-row"></div><button type="submit">Raporu getir</button></form>
+  <p id="report-message" role="status" aria-live="polite"></p>
+  <div class="table-wrap"><table id="report-table"><caption class="visually-hidden">Rapor sonuçları</caption><thead></thead><tbody></tbody></table></div>
+</main><script src="{{ url_for('static', filename='js/reports.js') }}" defer></script></body></html>

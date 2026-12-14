@@ -22,6 +22,10 @@ import uuid
 
 import pyodbc
 from werkzeug.security import generate_password_hash
+from _sqlserver_safety import require_connection_target, require_current_database, require_strict_tls
+
+
+TEST_DATABASE = "Societas_A09_Test"
 
 
 def _digestable(value):
@@ -119,14 +123,25 @@ class LiveCorporateMemoryAcceptance(unittest.TestCase):
         cls.app_connection = os.environ.get("SOCIETAS_DB_CONNECTION")
         if not cls.fixture_connection or not cls.app_connection:
             raise unittest.SkipTest("explicit fixture and application connection strings are required")
+        require_connection_target(cls.fixture_connection, TEST_DATABASE, label="A09 fixture")
+        require_connection_target(cls.app_connection, TEST_DATABASE, label="A09 application")
+        require_strict_tls(cls.fixture_connection, label="A09 fixture")
+        require_strict_tls(cls.app_connection, label="A09 application")
         if re.search(r"(?:^|;)\s*UID\s*=\s*sa\s*(?:;|$)", cls.app_connection, re.I):
             raise AssertionError("The runtime application connection must not use sa")
+        app_db = pyodbc.connect(cls.app_connection, autocommit=True)
+        try:
+            require_current_database(app_db, TEST_DATABASE, label="A09 application")
+        finally:
+            app_db.close()
         cls.base = os.environ.get("SOCIETAS_LIVE_BASE_URL", "http://127.0.0.1:8080")
+        cls.web_container = os.environ.get("SOCIETAS_LIVE_WEB_CONTAINER", "sociatesclupmanagamentsystem-web-1")
         cls.tag = "CODEX_A09CLOSE_" + uuid.uuid4().hex.upper()
         cls.passwords = [secrets.token_urlsafe(30) for _ in range(3)]
         cls.emails = [cls.tag + suffix for suffix in ("_outgoing@example.invalid", "_incoming@example.invalid", "_outsider@example.invalid")]
         cls.protected_tables = ["Users", "UserRoles", "ClubMemberships", "Clubs", "Events", "ClubBudgets", "ExpenseRequests", "Payments"]
         with closing(pyodbc.connect(cls.fixture_connection, autocommit=False)) as db:
+            require_current_database(db, TEST_DATABASE, label="A09 fixture")
             cls.before = {table: _fingerprint(db, table) for table in cls.protected_tables}
             c = db.cursor()
             cls.a09_tables = ["ClubDocuments", "ClubDecisions", "ClubTasks", "ManagementHandovers", "HandoverDocuments", "HandoverDecisions", "HandoverTasks"]
@@ -170,14 +185,26 @@ class LiveCorporateMemoryAcceptance(unittest.TestCase):
             return
         cleanup_error = None
         try:
+            require_connection_target(cls.fixture_connection, TEST_DATABASE, label="A09 cleanup")
+            require_strict_tls(cls.fixture_connection, label="A09 cleanup")
             with closing(pyodbc.connect(cls.fixture_connection, autocommit=False)) as db:
+                require_current_database(db, TEST_DATABASE, label="A09 cleanup")
                 c = db.cursor()
                 c.execute("SELECT StorageKey FROM dbo.ClubDocuments WHERE LEFT(Title,LEN(?))=?", cls.tag, cls.tag)
                 keys = [str(uuid.UUID(str(row[0]))) for row in c.fetchall()]
                 for key in keys:
                     if not re.fullmatch(r"[0-9a-fA-F-]{36}", key):
                         raise AssertionError("Refusing file cleanup for an unexpected storage key")
-                    subprocess.run(["docker", "exec", "sociatesclupmanagamentsystem-web-1", "python", "-c", "import os,sys; p='/var/lib/societas/documents/'+sys.argv[1]; os.path.commonpath(['/var/lib/societas/documents',os.path.realpath(p)]) == '/var/lib/societas/documents' or sys.exit(3); os.path.exists(p) and os.remove(p)", key], check=True, capture_output=True, text=True, timeout=20)
+                    document_root = os.environ.get("SOCIETAS_LIVE_DOCUMENT_ROOT")
+                    if document_root:
+                        root = os.path.realpath(document_root)
+                        path = os.path.realpath(os.path.join(root, key))
+                        if os.path.commonpath([root, path]) != root:
+                            raise AssertionError("Refusing file cleanup outside the configured document root")
+                        if os.path.exists(path):
+                            os.remove(path)
+                    else:
+                        subprocess.run(["docker", "exec", cls.web_container, "python", "-c", "import os,sys; p='/var/lib/societas/documents/'+sys.argv[1]; os.path.commonpath(['/var/lib/societas/documents',os.path.realpath(p)]) == '/var/lib/societas/documents' or sys.exit(3); os.path.exists(p) and os.remove(p)", key], check=True, capture_output=True, text=True, timeout=20)
                 for table in ("HandoverDocuments", "HandoverDecisions", "HandoverTasks"):
                     c.execute("DELETE x FROM dbo.[" + table + "] x JOIN dbo.ManagementHandovers h ON h.HandoverID=x.HandoverID WHERE LEFT(h.Title,LEN(?))=?", cls.tag, cls.tag)
                 c.execute("DELETE FROM dbo.ManagementHandovers WHERE LEFT(Title,LEN(?))=?", cls.tag, cls.tag)
@@ -214,6 +241,17 @@ class LiveCorporateMemoryAcceptance(unittest.TestCase):
         self.assertEqual(code, status, (method, path, code, data))
         return data
 
+    @staticmethod
+    def _local_document_file(storage_key):
+        document_root = os.environ.get("SOCIETAS_LIVE_DOCUMENT_ROOT")
+        if not document_root:
+            return None
+        root = os.path.realpath(document_root)
+        path = os.path.realpath(os.path.join(root, storage_key))
+        if os.path.commonpath([root, path]) != root:
+            raise AssertionError("Refusing file access outside the configured document root")
+        return root, path
+
     def test_a09_http_sql_file_and_handover_acceptance(self):
         a, b, outsider = self.sessions
         prefix = self.tag
@@ -231,7 +269,15 @@ class LiveCorporateMemoryAcceptance(unittest.TestCase):
         storage_key = str(uuid.UUID(str(doc[3])))
         self.assertRegex(storage_key, r"^[0-9a-fA-F-]{36}$")
         verify_private = "import os,sys,json; root=os.path.realpath(os.environ.get('SOCIETAS_DOCUMENT_STORAGE_PATH','')); p=os.path.join(root,sys.argv[1]); alt=os.path.realpath('/app/instance/club_documents/'+sys.argv[1]); print(json.dumps({'privateRoot':root,'privateExists':os.path.isfile(p),'privateKeys':os.listdir(root) if os.path.isdir(root) else [],'instanceExists':os.path.isfile(alt)}))"
-        volume = subprocess.run(["docker", "exec", "sociatesclupmanagamentsystem-web-1", "python", "-c", verify_private, storage_key], check=True, capture_output=True, text=True, timeout=20).stdout.strip()
+        local_document = self._local_document_file(storage_key)
+        if local_document:
+            root, path = local_document
+            alternate = os.path.realpath(os.path.join("/app/instance/club_documents", storage_key))
+            volume = json.dumps({"privateRoot": root, "privateExists": os.path.isfile(path),
+                                 "privateKeys": os.listdir(root) if os.path.isdir(root) else [],
+                                 "instanceExists": os.path.isfile(alternate)})
+        else:
+            volume = subprocess.run(["docker", "exec", self.web_container, "python", "-c", verify_private, storage_key], check=True, capture_output=True, text=True, timeout=20).stdout.strip()
         evidence = json.loads(volume)
         self.assertTrue(evidence["privateExists"], "private-volume file missing for storage key; observed=" + json.dumps(evidence, ensure_ascii=True))
         code, downloaded, _ = a.request("GET", f"/api/memory/documents/{document_id}/download")
@@ -239,12 +285,18 @@ class LiveCorporateMemoryAcceptance(unittest.TestCase):
         self.assertEqual(downloaded, raw)
         hold_file = "import os,sys; p='/var/lib/societas/documents/'+sys.argv[1]; os.replace(p,p+'.hold')"
         restore_file = "import os,sys; p='/var/lib/societas/documents/'+sys.argv[1]; os.replace(p+'.hold',p)"
-        subprocess.run(["docker", "exec", "sociatesclupmanagamentsystem-web-1", "python", "-c", hold_file, storage_key], check=True, capture_output=True, timeout=20)
+        if local_document:
+            os.replace(path, path + ".hold")
+        else:
+            subprocess.run(["docker", "exec", self.web_container, "python", "-c", hold_file, storage_key], check=True, capture_output=True, timeout=20)
         try:
             missing_code, _, _ = a.request("GET", f"/api/memory/documents/{document_id}/download")
             self.assertEqual(missing_code, 404)
         finally:
-            subprocess.run(["docker", "exec", "sociatesclupmanagamentsystem-web-1", "python", "-c", restore_file, storage_key], check=True, capture_output=True, timeout=20)
+            if local_document:
+                os.replace(path + ".hold", path)
+            else:
+                subprocess.run(["docker", "exec", self.web_container, "python", "-c", restore_file, storage_key], check=True, capture_output=True, timeout=20)
         print("PASS A09 private volume upload + authorized byte-identical download")
 
         forged_pdf = b"not really a pdf"

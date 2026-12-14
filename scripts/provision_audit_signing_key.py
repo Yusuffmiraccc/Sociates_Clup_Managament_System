@@ -13,6 +13,18 @@ def _odbc_value(value):
     return "{" + str(value).replace("}", "}}") + "}"
 
 
+def _require_strict_tls(connection_string):
+    options = {}
+    for item in connection_string.split(";"):
+        if "=" in item:
+            key, value = item.split("=", 1)
+            options[key.strip().lower()] = value.strip().strip("{}").lower()
+    if options.get("encrypt") != "yes" or options.get("trustservercertificate") != "no":
+        raise SystemExit(
+            "Audit key provisioning requires Encrypt=yes and TrustServerCertificate=no."
+        )
+
+
 def main():
     env_file = dotenv_values(Path(__file__).resolve().parents[1] / ".env")
     secret = os.environ.get("SOCIETAS_SECRET_KEY") or env_file.get("SOCIETAS_SECRET_KEY")
@@ -30,8 +42,9 @@ def main():
         connection_string = (
             "DRIVER={ODBC Driver 18 for SQL Server};SERVER=" + server
             + ";DATABASE=" + _odbc_value(database) + ";UID=sa;PWD=" + _odbc_value(password)
-            + ";Encrypt=yes;TrustServerCertificate=yes;Connection Timeout=8;"
+            + ";Encrypt=yes;TrustServerCertificate=no;HostNameInCertificate=db;Connection Timeout=8;"
         )
+    _require_strict_tls(connection_string)
     signing_key = hmac.new(secret.encode("utf-8"), b"societas-audit-context-v1", hashlib.sha256).digest()
     db = pyodbc.connect(connection_string, autocommit=False)
     try:

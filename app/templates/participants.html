@@ -1,12 +1,14 @@
 <!doctype html>
 <html lang="tr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ session['csrf_token'] }}"><title>Etkinlik katılımcıları</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ session['csrf_token'] }}"><title>Etkinlik katılımcıları</title>  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
 <body>
+  {% include "_app_header.html" %}
   <main>
     <h1>Etkinlik katılımcıları</h1>
-    <nav aria-label="Ana modüller"><a href="/definitions">Kulüpler ve tanımlar</a> · <a href="/events">Etkinlikler</a> · <a href="/allocations">Kaynak tahsisi</a> · <a href="/finance">Bütçe ve finans</a> · <a href="/collaborations">Kulüpler arası iş birliği</a></nav>
-    <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ session['csrf_token'] }}"><button type="submit">Çıkış yap</button></form>
-    <form id="register-form"><button type="submit">Etkinliğe kaydol</button></form>
+    <label for="event-select">Etkinlik</label>
+    <select id="event-select"><option value="">Etkinlikler yükleniyor…</option></select>
+    <form id="register-form" hidden><button type="submit">Etkinliğe kaydol</button></form>
     <p id="message" role="status" aria-live="polite"></p>
     <ul id="participant-list" aria-label="Katılımcılar"></ul>
   </main>

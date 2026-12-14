@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="tr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Giriş — Societas</title></head>
-<body>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Giriş — Societas</title><link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}"></head>
+<body class="login-page">
   <main>
     <h1>Societas giriş</h1>
     {% if error %}<p role="alert">{{ error }}</p>{% endif %}

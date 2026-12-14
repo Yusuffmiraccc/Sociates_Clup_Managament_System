@@ -44,10 +44,12 @@ class CollaborationApiTests(unittest.TestCase):
         kwargs.setdefault("headers", {})["X-CSRF-Token"] = "token"
         return getattr(self.client, method)(path, **kwargs)
 
-    def test_page_requires_login_and_renders_for_session(self):
+    def test_legacy_page_requires_login_and_redirects_to_my_club(self):
         self.assertEqual(self.client.get("/collaborations").status_code, 302)
         self.login()
-        self.assertEqual(self.client.get("/collaborations").status_code, 200)
+        response = self.client.get("/collaborations")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.headers["Location"], "/my-club")
 
     def test_api_reads_require_login(self):
         for path in ("/api/collaborations", "/api/collaborations/clubs", "/api/collaborations/invitations", "/api/collaborations/1"):

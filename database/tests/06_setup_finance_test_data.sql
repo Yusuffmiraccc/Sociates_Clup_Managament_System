@@ -1,5 +1,6 @@
 /* Creates uniquely tagged, disposable Stage 06 test records. Run cleanup after tests. */
-USE Societas;
+IF DB_NAME() <> N'Societas_A06_Test'
+    THROW 52109, N'A06 fixture setup is restricted to Societas_A06_Test.', 1;
 GO
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
@@ -22,10 +23,10 @@ IF NOT EXISTS(SELECT 1 FROM dbo.Roles WHERE RoleName=N'Student Affairs Coordinat
 BEGIN TRANSACTION;
 GO
 INSERT dbo.Users(FullName,Email,PasswordHash,IsActive) VALUES
- (N'A06 disposable coordinator',N'CODEX_A06_20261125_coord@example.invalid',N'A06_TEST_ONLY_HASH',1),
- (N'A06 disposable finance user',N'CODEX_A06_20261125_finance@example.invalid',N'A06_TEST_ONLY_HASH',1),
- (N'A06 disposable representative',N'CODEX_A06_20261125_rep@example.invalid',N'A06_TEST_ONLY_HASH',1),
- (N'A06 disposable outsider',N'CODEX_A06_20261125_outsider@example.invalid',N'A06_TEST_ONLY_HASH',1);
+ (N'A06 disposable coordinator',N'CODEX_A06_20261125_coord@example.invalid',N'scrypt:32768:8:1$7lLTGx6AID6foRW8$e8ff28b9ceeb787c6db49cf171773af5caae2a10f993efd89d041bd2d3ae2e658aff8f5fda0191a33bd6ebe8a732bffcc9e076e8b57006c1135284f55962c982',1),
+ (N'A06 disposable finance user',N'CODEX_A06_20261125_finance@example.invalid',N'scrypt:32768:8:1$7lLTGx6AID6foRW8$e8ff28b9ceeb787c6db49cf171773af5caae2a10f993efd89d041bd2d3ae2e658aff8f5fda0191a33bd6ebe8a732bffcc9e076e8b57006c1135284f55962c982',1),
+ (N'A06 disposable representative',N'CODEX_A06_20261125_rep@example.invalid',N'scrypt:32768:8:1$7lLTGx6AID6foRW8$e8ff28b9ceeb787c6db49cf171773af5caae2a10f993efd89d041bd2d3ae2e658aff8f5fda0191a33bd6ebe8a732bffcc9e076e8b57006c1135284f55962c982',1),
+ (N'A06 disposable outsider',N'CODEX_A06_20261125_outsider@example.invalid',N'scrypt:32768:8:1$7lLTGx6AID6foRW8$e8ff28b9ceeb787c6db49cf171773af5caae2a10f993efd89d041bd2d3ae2e658aff8f5fda0191a33bd6ebe8a732bffcc9e076e8b57006c1135284f55962c982',1);
 GO
 INSERT dbo.UserRoles(UserID,RoleID)
 SELECT u.UserID,r.RoleID FROM dbo.Users u CROSS JOIN dbo.Roles r

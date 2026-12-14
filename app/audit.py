@@ -40,16 +40,16 @@ _ENDPOINTS = {
     "collaborations.set_status": ("A08", "Collaborations", "Collaborations", None),
     "collaborations.create_task": ("A08", "CollaborationTasks", "CollaborationTasks", None),
     "collaborations.update_task": ("A08", "CollaborationTasks", "CollaborationTasks", None),
-    "memory.create_document": ("A09", "ClubDocuments", "ClubDocuments", None),
-    "memory.download_document": ("A09", "ClubDocuments", "ClubDocuments", "ACCESS_GRANTED"),
-    "memory.update_document": ("A09", "ClubDocuments", "ClubDocuments", None),
-    "memory.create_decision": ("A09", "ClubDecisions", "ClubDecisions", None),
-    "memory.update_decision": ("A09", "ClubDecisions", "ClubDecisions", None),
-    "memory.create_task": ("A09", "ClubTasks", "ClubTasks", None),
-    "memory.update_task": ("A09", "ClubTasks", "ClubTasks", None),
-    "memory.create_handover": ("A09", "ManagementHandovers", "ManagementHandovers", None),
-    "memory.link_handover": ("A09", "ManagementHandovers", "ManagementHandovers", None),
-    "memory.handover_action": ("A09", "ManagementHandovers", "ManagementHandovers", None),
+    "corporate_memory.create_document": ("A09", "ClubDocuments", "ClubDocuments", None),
+    "corporate_memory.download_document": ("A09", "ClubDocuments", "ClubDocuments", "ACCESS_GRANTED"),
+    "corporate_memory.update_document": ("A09", "ClubDocuments", "ClubDocuments", None),
+    "corporate_memory.create_decision": ("A09", "ClubDecisions", "ClubDecisions", None),
+    "corporate_memory.update_decision": ("A09", "ClubDecisions", "ClubDecisions", None),
+    "corporate_memory.create_task": ("A09", "ClubTasks", "ClubTasks", None),
+    "corporate_memory.update_task": ("A09", "ClubTasks", "ClubTasks", None),
+    "corporate_memory.create_handover": ("A09", "ManagementHandovers", "ManagementHandovers", None),
+    "corporate_memory.link_handover": ("A09", "ManagementHandovers", "ManagementHandovers", None),
+    "corporate_memory.handover_action": ("A09", "ManagementHandovers", "ManagementHandovers", None),
 }
 
 
@@ -113,7 +113,7 @@ def install_audit_hooks(app):
         if not spec or getattr(g, "skip_audit_response", False):
             return response
         module, entity_type, default_entity, success_action = spec
-        is_success_download = endpoint == "memory.download_document" and response.status_code < 400
+        is_success_download = endpoint == "corporate_memory.download_document" and response.status_code < 400
         if response.status_code < 400 and not is_success_download:
             return response
         if endpoint == "auth.login_post" and response.status_code == 401:

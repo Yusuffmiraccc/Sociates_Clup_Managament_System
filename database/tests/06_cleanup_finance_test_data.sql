@@ -1,5 +1,6 @@
 /* Deletes only rows created by the tagged disposable Stage 06 integration suite. */
-USE Societas;
+IF DB_NAME() <> N'Societas_A06_Test'
+    THROW 52209, N'A06 fixture cleanup is restricted to Societas_A06_Test.', 1;
 GO
 SET NOCOUNT ON;
 SET XACT_ABORT ON;

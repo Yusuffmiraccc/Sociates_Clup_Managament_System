@@ -1,5 +1,7 @@
 import hashlib
 import hmac
+import os
+import tempfile
 import unittest
 import uuid
 from datetime import datetime, timezone
@@ -7,6 +9,7 @@ from unittest.mock import Mock
 
 from app import create_app
 from app.audit import _FailureAuditLimiter, create_signed_context
+from app.authorization import CLUB_REPRESENTATIVE, COORDINATOR
 
 
 class AuditContextTests(unittest.TestCase):
@@ -79,6 +82,77 @@ class AuditHttpHookTests(unittest.TestCase):
                                                      "csrf_token": csrf})
             self.assertEqual(response.status_code, 401)
         self.assertEqual(audit.record.call_count, 10)
+
+    def test_corporate_memory_download_audits_success_once(self):
+        audit = Mock()
+        memory_repo = Mock()
+        key = str(uuid.uuid4())
+        with tempfile.TemporaryDirectory() as storage:
+            with open(os.path.join(storage, key), "wb") as handle:
+                handle.write(b"%PDF-1.7\nok")
+            memory_repo.download.return_value = {
+                "StorageKey": key,
+                "MediaType": "application/pdf",
+                "OriginalFileName": "minutes.pdf",
+            }
+            app = create_app({
+                "TESTING": True,
+                "SECRET_KEY": "unit-test-secret-that-is-at-least-32-bytes-long",
+                "AUDIT_REPOSITORY": audit,
+                "CORPORATE_MEMORY_REPOSITORY": memory_repo,
+                "DOCUMENT_STORAGE_PATH": storage,
+                "AUTHORIZATION_ROLE_PROVIDER": lambda _actor: [CLUB_REPRESENTATIVE],
+            })
+            client = app.test_client()
+            with client.session_transaction() as session:
+                session["user_id"] = 17
+                session["csrf_token"] = "csrf-test"
+            response = client.get("/api/memory/documents/5/download")
+            response.close()
+        self.assertEqual(response.status_code, 200)
+        audit.record.assert_called_once_with("A09", "ACCESS_GRANTED", "ClubDocuments", "5", "SUCCESS", None)
+
+    def test_corporate_memory_role_denial_does_not_duplicate_audit(self):
+        audit = Mock()
+        memory_repo = Mock()
+        app = create_app({
+            "TESTING": True,
+            "SECRET_KEY": "unit-test-secret-that-is-at-least-32-bytes-long",
+            "AUDIT_REPOSITORY": audit,
+            "CORPORATE_MEMORY_REPOSITORY": memory_repo,
+            "AUTHORIZATION_ROLE_PROVIDER": lambda _actor: [COORDINATOR],
+        })
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session["user_id"] = 17
+            session["csrf_token"] = "csrf-test"
+        response = client.post(
+            "/api/memory/tasks",
+            json={"clubId": 1, "title": "Denied"},
+            headers={"X-CSRF-Token": "csrf-test"},
+        )
+        self.assertEqual(response.status_code, 403)
+        memory_repo.create_task.assert_not_called()
+        audit.record.assert_called_once_with("AUTHORIZATION", "ACCESS_DENIED", "AUTHORIZATION", None, "DENIED", "ROLE_REQUIRED")
+
+    def test_corporate_memory_csrf_rejection_audits_a09_request_rejected_once(self):
+        audit = Mock()
+        memory_repo = Mock()
+        app = create_app({
+            "TESTING": True,
+            "SECRET_KEY": "unit-test-secret-that-is-at-least-32-bytes-long",
+            "AUDIT_REPOSITORY": audit,
+            "CORPORATE_MEMORY_REPOSITORY": memory_repo,
+            "AUTHORIZATION_ROLE_PROVIDER": lambda _actor: [CLUB_REPRESENTATIVE],
+        })
+        client = app.test_client()
+        with client.session_transaction() as session:
+            session["user_id"] = 17
+            session["csrf_token"] = "csrf-test"
+        response = client.post("/api/memory/tasks", json={"clubId": 1, "title": "NoCsrf"})
+        self.assertEqual(response.status_code, 400)
+        memory_repo.create_task.assert_not_called()
+        audit.record.assert_called_once_with("A09", "REQUEST_REJECTED", "ClubTasks", None, "REJECTED", "HTTP_400")
 
 
 if __name__ == "__main__":

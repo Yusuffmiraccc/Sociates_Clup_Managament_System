@@ -37,12 +37,14 @@ $roleSql = "IF DATABASE_PRINCIPAL_ID(N'SocietasAppRole') IS NULL CREATE ROLE Soc
 if ($LASTEXITCODE -ne 0) { throw 'Could not create the application-role prerequisite for audit schema.' }
 Invoke-SocietasSqlFile 'database/schema/10_audit_logs.sql'
 Invoke-SocietasSqlFile 'database/schema/11_reporting.sql'
+Invoke-SocietasSqlFile 'database/schema/12_auth_authorization.sql'
 Invoke-SocietasSqlFile 'database/security/03_core_management_app_permissions.sql'
 Invoke-SocietasSqlFile 'database/security/06_finance_app_permissions.sql'
 Invoke-SocietasSqlFile 'database/security/08_collaboration_app_permissions.sql'
 Invoke-SocietasSqlFile 'database/security/09_corporate_memory_app_permissions.sql'
 Invoke-SocietasSqlFile 'database/security/10_audit_logs_app_permissions.sql'
 Invoke-SocietasSqlFile 'database/security/11_reporting_app_permissions.sql'
+Invoke-SocietasSqlFile 'database/security/12_auth_authorization_app_permissions.sql'
 
 Write-Output 'Societas schema setup completed on the confirmed-new database. No sample user, club, or transaction data was inserted.'
 Write-Output 'Next: create the initial coordinator, provision a restricted app login, configure the audit signing key, and verify permissions.'
