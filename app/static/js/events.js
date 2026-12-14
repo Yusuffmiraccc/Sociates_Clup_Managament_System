@@ -1,3 +1,4 @@
+
 (() => {
   "use strict";
 
@@ -14,17 +15,16 @@
     Cancelled: "İptal edildi",
   };
 
-  // API'den İngilizce veya Türkçe gelebilecek durumları standartlaştır.
   const STATUS_ALIASES = {
     Draft: "Draft",
     Taslak: "Draft",
     Submitted: "Submitted",
-    "Gönderildi": "Submitted",
+    Gönderildi: "Submitted",
     "Gönderildi / İncelemede": "Submitted",
     Approved: "Approved",
-    "Onaylandı": "Approved",
+    Onaylandı: "Approved",
     Rejected: "Rejected",
-    "Reddedildi": "Rejected",
+    Reddedildi: "Rejected",
     Cancelled: "Cancelled",
     "İptal edildi": "Cancelled",
   };
@@ -135,7 +135,7 @@
       item.append(note);
     }
 
-    // Koordinatör: yalnızca gönderilmiş başvuruları değerlendirir.
+    // Koordinatör: gönderilmiş başvuruları değerlendirir.
     if (mode === "coordinator-pending" && status === "Submitted") {
       addAction(item, "Onayla", () =>
         api(`/api/events/${event.EventID}/review`, "POST", {
@@ -161,7 +161,7 @@
         "İptal",
         async () => {
           if (!window.confirm("Bu başvuruyu iptal etmek istiyor musunuz?")) {
-            throw new Error("İptal işlemi kullanıcı tarafından durduruldu.");
+            throw new Error("İptal işleminden vazgeçildi.");
           }
 
           return api(`/api/events/${event.EventID}/cancel`, "POST", {});
@@ -170,10 +170,8 @@
       );
     }
 
-    // Kulüp temsilcisi: taslağı koordinatöre gönderir.
+    // Kulüp temsilcisi: etkinlik işlemleri.
     if (mode === "representative") {
-      // CanSubmit alanına bağımlılık kaldırıldı.
-      // Taslak durumundaki etkinlikte gönderme butonu gösterilir.
       if (status === "Draft") {
         addAction(item, "Başvuruyu Gönder", () =>
           api(`/api/events/${event.EventID}/submit`, "POST", {})
@@ -186,12 +184,30 @@
           "İptal",
           async () => {
             if (!window.confirm("Bu etkinliği iptal etmek istiyor musunuz?")) {
-              throw new Error("İptal işlemi kullanıcı tarafından durduruldu.");
+              throw new Error("İptal işleminden vazgeçildi.");
             }
 
             return api(`/api/events/${event.EventID}/cancel`, "POST", {});
           },
           "button-secondary"
+        );
+      }
+
+      // Yalnızca iptal edilmiş etkinlikler silinebilir.
+      if (status === "Cancelled") {
+        addAction(
+          item,
+          "Sil",
+          async () => {
+            if (!window.confirm(
+              "Bu iptal edilmiş etkinliği kalıcı olarak silmek istiyor musunuz? Bu işlem geri alınamaz."
+            )) {
+              throw new Error("Silme işleminden vazgeçildi.");
+            }
+
+            return api(`/api/events/${event.EventID}`, "DELETE", {});
+          },
+          "button-danger"
         );
       }
     }
@@ -273,14 +289,12 @@
     }
   }
 
-  // Durum filtresi değişince listeyi yenile.
   const statusFilter = document.querySelector("#status-filter");
 
   if (statusFilter) {
     statusFilter.addEventListener("change", loadEvents);
   }
 
-  // Temsilci için taslak oluşturma.
   const eventForm = document.querySelector("#event-form");
 
   if (eventForm) {
@@ -324,7 +338,6 @@
 
         form.reset();
         showMessage("Etkinlik taslağı oluşturuldu.");
-
         await loadEvents();
       } catch (error) {
         showMessage(error.message || "Taslak oluşturulamadı.");

@@ -1,12 +1,135 @@
+
 <!doctype html>
 <html lang="tr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ session['csrf_token'] }}"><title>Salon ve ekipman tahsisi</title>  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <meta
+        name="csrf-token"
+        content="{{ session['csrf_token'] }}"
+    >
+
+    <title>Salon ve Ekipman Tahsisi</title>
+
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/app.css') }}"
+    >
 </head>
+
 <body>
-  {% include "_app_header.html" %}<main>
-  <h1>Salon ve ekipman tahsisi</h1>
-    <p id="message" role="status" aria-live="polite"></p>
-  <form id="hall-form"><input name="eventId" type="number" min="1" placeholder="Etkinlik numarası" required><input name="hallId" type="number" min="1" placeholder="Salon numarası" required><button>Salon ayır</button></form>
-  <form id="equipment-form"><input name="eventId" type="number" min="1" placeholder="Etkinlik numarası" required><input name="equipmentId" type="number" min="1" placeholder="Ekipman numarası" required><input name="quantity" type="number" min="1" placeholder="Adet" required><button>Ekipman ayır</button></form>
-  <h2>Salonlar</h2><ul id="halls"></ul><h2>Ekipman</h2><ul id="equipment"></ul><h2>Salon tahsisleri</h2><ul id="allocations"></ul><h2>Ekipman tahsisleri</h2><ul id="equipment-allocations"></ul>
-</main><script src="{{ url_for('static', filename='js/allocations.js') }}" defer></script></body></html>
+    {% include "_app_header.html" %}
+
+    <main>
+        <h1>Salon ve Ekipman Tahsisi</h1>
+
+        <p id="message" role="status" aria-live="polite"></p>
+
+        <!-- Salon tahsis formu -->
+        <form id="hall-form">
+            <label for="hall-event-select">
+                Onaylanmış Etkinlik
+            </label>
+
+            <select
+                id="hall-event-select"
+                name="eventId"
+                required
+            >
+                <option value="">Etkinlikler yükleniyor...</option>
+            </select>
+
+            <label for="hall-select">Salon</label>
+
+            <select id="hall-select" name="hallId" required>
+                <option value="">Salonlar yükleniyor...</option>
+            </select>
+
+            <button type="submit">Salon Ayır</button>
+        </form>
+
+        <!-- Ekipman tahsis formu -->
+        <form id="equipment-form">
+            <label for="equipment-event-select">
+                Onaylanmış Etkinlik
+            </label>
+
+            <select
+                id="equipment-event-select"
+                name="eventId"
+                required
+            >
+                <option value="">Etkinlikler yükleniyor...</option>
+            </select>
+
+            <label for="equipment-select">Ekipman</label>
+
+            <select
+                id="equipment-select"
+                name="equipmentId"
+                required
+            >
+                <option value="">Ekipmanlar yükleniyor...</option>
+            </select>
+
+            <label for="equipment-quantity">Adet</label>
+
+            <input
+                id="equipment-quantity"
+                name="quantity"
+                type="number"
+                min="1"
+                step="1"
+                placeholder="Tahsis edilecek adet"
+                required
+            >
+
+            <button type="submit">Ekipman Ayır</button>
+        </form>
+
+        <!-- Salon kartları -->
+        <section id="halls-section">
+            <h2>Salonlar</h2>
+
+            <div
+                id="halls"
+                class="card-grid"
+                aria-live="polite"
+            >
+                <p>Salonlar yükleniyor...</p>
+            </div>
+        </section>
+
+        <!-- Ekipman kartları -->
+        <section id="equipment-section">
+            <h2>Ekipman</h2>
+
+            <div
+                id="equipment"
+                class="card-grid"
+                aria-live="polite"
+            >
+                <p>Ekipmanlar yükleniyor...</p>
+            </div>
+        </section>
+
+        <!-- Salon tahsisleri -->
+        <section>
+            <h2>Salon Tahsisleri</h2>
+            <ul id="allocations"></ul>
+        </section>
+
+        <!-- Ekipman tahsisleri -->
+        <section>
+            <h2>Ekipman Tahsisleri</h2>
+            <ul id="equipment-allocations"></ul>
+        </section>
+    </main>
+
+    <script
+        src="{{ url_for('static', filename='js/allocations.js') }}"
+        defer
+    ></script>
+</body>
+</html>

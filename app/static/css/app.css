@@ -112,3 +112,30 @@ th { background: #f3f7f8; }
   opacity: 0.6;
   cursor: wait;
 }
+
+
+/* İptal edilmiş etkinlikleri kalıcı silme butonu */
+.button-danger {
+  padding: 0.4rem 0.65rem;
+  border: 0;
+  border-radius: 0.35rem;
+  background: #b42318;
+  color: #ffffff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button-danger:hover {
+  background: #8f1d14;
+}
+
+.button-danger:focus-visible {
+  outline: 2px solid #b42318;
+  outline-offset: 2px;
+}
+
+.button-danger:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}

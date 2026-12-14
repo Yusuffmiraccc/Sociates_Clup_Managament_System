@@ -1,19 +1,99 @@
+
 <!doctype html>
 <html lang="tr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ session['csrf_token'] }}"><title>Etkinlik başvuruları</title>  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ session['csrf_token'] }}">
+  <title>Etkinlik Yönetimi — Societas</title>
+  <link rel="stylesheet"
+        href="{{ url_for('static', filename='css/app.css') }}">
 </head>
-<body>
-  {% include "_app_header.html" %}<main>
-  <h1>Etkinlik başvuruları</h1>
+
+<body
+  data-role="{{ 'coordinator' if 'Student Affairs Coordinator' in current_roles else 'representative' }}">
+  {% include "_app_header.html" %}
+
+  <main>
+    <h1>Etkinlik Yönetimi</h1>
     <p id="message" role="status" aria-live="polite"></p>
-  <form id="event-form"><input name="clubId" type="number" min="1" placeholder="Kulüp numarası" required><input name="eventTypeId" type="number" min="1" placeholder="Etkinlik türü numarası" required><input name="title" maxlength="160" placeholder="Başlık" required><textarea name="description" maxlength="2000" placeholder="Açıklama"></textarea><label>Başlangıç <input name="startDateTime" type="datetime-local" required></label><label>Bitiş <input name="endDateTime" type="datetime-local" required></label><input name="expectedParticipants" type="number" min="1" placeholder="Beklenen katılımcı" required><button>Taslak oluştur</button></form>
-  <ul id="events"></ul>
-  <section aria-labelledby="participant-heading">
-    <h2 id="participant-heading">Katılımcılar</h2>
-    <label for="event-select">Etkinlik</label>
-    <select id="event-select"><option value="">Etkinlik seçin</option></select>
-    <form id="register-form" hidden><button type="submit">Etkinliğe kaydol</button></form>
-    <p id="participant-message" role="status" aria-live="polite"></p>
-    <ul id="participant-list" aria-label="Katılımcılar"></ul>
-  </section>
-</main><script src="{{ url_for('static', filename='js/events.js') }}" defer></script><script src="{{ url_for('static', filename='js/participants.js') }}" defer></script></body></html>
+
+    {% if 'Club Representative' in current_roles %}
+      <section aria-labelledby="create-heading">
+        <h2 id="create-heading">Etkinlik Oluştur</h2>
+
+        <form id="event-form">
+          <label>
+            Kulüp numarası
+            <input name="clubId" type="number" min="1" required>
+          </label>
+
+          <label>
+            Etkinlik türü numarası
+            <input name="eventTypeId" type="number" min="1" required>
+          </label>
+
+          <label>
+            Etkinlik başlığı
+            <input name="title" maxlength="160" required>
+          </label>
+
+          <label>
+            Açıklama
+            <textarea name="description" maxlength="2000"></textarea>
+          </label>
+
+          <label>
+            Başlangıç zamanı
+            <input name="startDateTime" type="datetime-local" required>
+          </label>
+
+          <label>
+            Bitiş zamanı
+            <input name="endDateTime" type="datetime-local" required>
+          </label>
+
+          <label>
+            Beklenen katılımcı sayısı
+            <input name="expectedParticipants"
+                   type="number" min="1" required>
+          </label>
+
+          <button type="submit">Taslak Oluştur</button>
+        </form>
+      </section>
+
+      <section aria-labelledby="representative-events-heading">
+        <h2 id="representative-events-heading">Kulübümün Etkinlikleri</h2>
+        <ul id="events"></ul>
+      </section>
+    {% endif %}
+
+    {% if 'Student Affairs Coordinator' in current_roles %}
+      <section aria-labelledby="applications-heading">
+        <h2 id="applications-heading">Bekleyen Etkinlik Başvuruları</h2>
+        <p>İnceleme bekleyen başvuruları buradan değerlendirebilirsiniz.</p>
+        <ul id="application-list"></ul>
+      </section>
+
+      <section aria-labelledby="archive-heading">
+        <h2 id="archive-heading">Etkinlikler</h2>
+
+        <label for="status-filter">Duruma göre filtrele</label>
+        <select id="status-filter">
+          <option value="All">Tüm sonuçlanmış etkinlikler</option>
+          <option value="Approved">Onaylanan</option>
+          <option value="Rejected">Reddedilen</option>
+          <option value="Cancelled">İptal edilen</option>
+        </select>
+
+        <p id="archive-count" aria-live="polite"></p>
+        <ul id="archive-list"></ul>
+      </section>
+    {% endif %}
+  </main>
+
+  <script src="{{ url_for('static', filename='js/events.js') }}"
+          defer></script>
+</body>
+</html>
