@@ -96,6 +96,30 @@ def _require_actor():
     return actor_id, None
 
 
+@finance.get("/clubs")
+def list_budget_clubs():
+    actor, response = _require_actor()
+    if response:
+        return response
+    try:
+        rows = _repo().list_clubs_for_budget(actor)
+        return jsonify(clubs=[_json_record(row) for row in rows])
+    except pyodbc.Error as error:
+        return _error(error)
+
+
+@finance.get("/events")
+def list_expense_events():
+    actor, response = _require_actor()
+    if response:
+        return response
+    try:
+        rows = _repo().list_events_for_expense(actor)
+        return jsonify(events=[_json_record(row) for row in rows])
+    except pyodbc.Error as error:
+        return _error(error)
+
+
 @finance.get("/budgets")
 def list_budgets():
     actor, response = _require_actor()

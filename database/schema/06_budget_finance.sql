@@ -169,6 +169,26 @@ BEGIN
 END;
 GO
 
+IF OBJECT_ID(N'dbo.usp_ClubBudget_ClubList', N'P') IS NULL EXEC(N'CREATE PROCEDURE dbo.usp_ClubBudget_ClubList AS RETURN 0;');
+GO
+ALTER PROCEDURE dbo.usp_ClubBudget_ClubList
+    @ActorUserID INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF NOT EXISTS
+    (
+        SELECT 1 FROM dbo.Users u
+        JOIN dbo.UserRoles ur ON ur.UserID=u.UserID
+        JOIN dbo.Roles r ON r.RoleID=ur.RoleID
+        WHERE u.UserID=@ActorUserID AND u.IsActive=1
+          AND r.RoleName=N'Financial Officer'
+    )
+        THROW 52001, N'Kulüp bütçesi atamak için finans yöneticisi yetkisi gerekir.', 1;
+    SELECT ClubID, ClubName FROM dbo.Clubs WHERE IsActive=1 ORDER BY ClubName;
+END;
+GO
+
 IF OBJECT_ID(N'dbo.usp_ClubBudget_List', N'P') IS NULL EXEC(N'CREATE PROCEDURE dbo.usp_ClubBudget_List AS RETURN 0;');
 GO
 ALTER PROCEDURE dbo.usp_ClubBudget_List
@@ -215,7 +235,7 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     IF NOT EXISTS (SELECT 1 FROM dbo.Users u JOIN dbo.UserRoles ur ON ur.UserID=u.UserID JOIN dbo.Roles r ON r.RoleID=ur.RoleID
-                   WHERE u.UserID=@ActorUserID AND u.IsActive=1 AND r.RoleName IN (N'Financial Officer',N'Student Affairs Coordinator'))
+                   WHERE u.UserID=@ActorUserID AND u.IsActive=1 AND r.RoleName=N'Financial Officer')
         THROW 52001, N'Bütçe tanımlamak veya güncellemek için finans yetkisi gerekir.', 1;
     IF @AcademicYear IS NULL OR @AcademicYear NOT LIKE '[0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9]'
        OR TRY_CONVERT(INT,RIGHT(@AcademicYear,4)) <> TRY_CONVERT(INT,LEFT(@AcademicYear,4))+1
@@ -298,6 +318,37 @@ BEGIN
 END;
 GO
 
+IF OBJECT_ID(N'dbo.usp_ExpenseRequest_EventList', N'P') IS NULL EXEC(N'CREATE PROCEDURE dbo.usp_ExpenseRequest_EventList AS RETURN 0;');
+GO
+ALTER PROCEDURE dbo.usp_ExpenseRequest_EventList
+    @ActorUserID INT
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF NOT EXISTS
+    (
+        SELECT 1 FROM dbo.Users u
+        JOIN dbo.UserRoles ur ON ur.UserID=u.UserID
+        JOIN dbo.Roles r ON r.RoleID=ur.RoleID
+        WHERE u.UserID=@ActorUserID AND u.IsActive=1
+          AND r.RoleName=N'Club Representative'
+    )
+        THROW 52001, N'Etkinlik gider talebi oluşturmak için kulüp temsilcisi yetkisi gerekir.', 1;
+    IF NOT EXISTS
+    (
+        SELECT 1 FROM dbo.ClubMemberships cm
+        WHERE cm.UserID=@ActorUserID AND cm.IsActive=1 AND cm.MembershipType=N'Representative'
+    )
+        THROW 52001, N'Aktif kulüp temsilciliği bulunamadı.', 1;
+    SELECT e.EventID,e.ClubID,e.Title,e.StartDateTime,e.Status
+    FROM dbo.Events e
+    JOIN dbo.ClubMemberships cm ON cm.ClubID=e.ClubID
+      AND cm.UserID=@ActorUserID AND cm.IsActive=1 AND cm.MembershipType=N'Representative'
+    WHERE e.Status=N'Approved'
+    ORDER BY e.StartDateTime DESC,e.EventID DESC;
+END;
+GO
+
 IF OBJECT_ID(N'dbo.usp_ExpenseRequest_Create', N'P') IS NULL EXEC(N'CREATE PROCEDURE dbo.usp_ExpenseRequest_Create AS RETURN 0;');
 GO
 ALTER PROCEDURE dbo.usp_ExpenseRequest_Create
@@ -322,14 +373,18 @@ BEGIN
     DECLARE @ClubID INT,@ClubBudgetID INT;
     SELECT @ClubID=ClubID FROM dbo.Events WHERE EventID=@EventID;
     IF @ClubID IS NULL THROW 52006, N'İlişkili etkinlik bulunamadı.', 1;
-    IF NOT EXISTS (SELECT 1 FROM dbo.Users u JOIN dbo.UserRoles ur ON ur.UserID=u.UserID JOIN dbo.Roles r ON r.RoleID=ur.RoleID
-                   WHERE u.UserID=@RequestedByUserID AND u.IsActive=1 AND r.RoleName IN (N'Financial Officer',N'Student Affairs Coordinator'))
-       AND NOT EXISTS (SELECT 1 FROM dbo.Users u JOIN dbo.ClubMemberships cm ON cm.UserID=u.UserID
-                       WHERE u.UserID=@RequestedByUserID AND u.IsActive=1 AND cm.ClubID=@ClubID
-                       AND cm.IsActive=1 AND cm.MembershipType=N'Representative'
-                       AND EXISTS (SELECT 1 FROM dbo.UserRoles ur JOIN dbo.Roles r ON r.RoleID=ur.RoleID
-                                   WHERE ur.UserID=u.UserID AND r.RoleName=N'Club Representative'))
-        THROW 52001, N'Bu kulüp için gider talebi oluşturma yetkiniz yok.', 1;
+    IF NOT EXISTS
+    (
+        SELECT 1 FROM dbo.Users u
+        JOIN dbo.UserRoles ur ON ur.UserID=u.UserID
+        JOIN dbo.Roles r ON r.RoleID=ur.RoleID
+        JOIN dbo.ClubMemberships cm ON cm.UserID=u.UserID
+        WHERE u.UserID=@RequestedByUserID AND u.IsActive=1
+          AND r.RoleName=N'Club Representative'
+          AND cm.ClubID=@ClubID AND cm.IsActive=1
+          AND cm.MembershipType=N'Representative'
+    )
+        THROW 52001, N'Gider talebini yalnızca ilgili kulübün aktif temsilcisi oluşturabilir.', 1;
     SELECT @ClubBudgetID=ClubBudgetID FROM dbo.ClubBudgets WHERE ClubID=@ClubID AND AcademicYear=@AcademicYear;
     IF @ClubBudgetID IS NULL THROW 52007, N'Etkinliğin kulübü için bu akademik yıla ait bütçe bulunamadı.', 1;
 
@@ -403,7 +458,7 @@ BEGIN
     SET XACT_ABORT ON;
     IF @Decision IS NULL OR @Decision NOT IN (N'Approved',N'Rejected') THROW 52012, N'Karar Approved veya Rejected olmalıdır.', 1;
     IF NOT EXISTS (SELECT 1 FROM dbo.Users u JOIN dbo.UserRoles ur ON ur.UserID=u.UserID JOIN dbo.Roles r ON r.RoleID=ur.RoleID
-                   WHERE u.UserID=@ActorUserID AND u.IsActive=1 AND r.RoleName IN (N'Financial Officer',N'Student Affairs Coordinator'))
+                   WHERE u.UserID=@ActorUserID AND u.IsActive=1 AND r.RoleName=N'Financial Officer')
         THROW 52001, N'Gider talebini karara bağlamak için finans yetkisi gerekir.', 1;
     DECLARE @ClubBudgetID INT;
     SELECT @ClubBudgetID=ClubBudgetID FROM dbo.ExpenseRequests WHERE ExpenseRequestID=@ExpenseRequestID;
@@ -451,13 +506,9 @@ BEGIN
     SET NOCOUNT ON;
     DECLARE @IsFinance BIT=0;
     IF EXISTS (SELECT 1 FROM dbo.Users u JOIN dbo.UserRoles ur ON ur.UserID=u.UserID JOIN dbo.Roles r ON r.RoleID=ur.RoleID
-               WHERE u.UserID=@ActorUserID AND u.IsActive=1 AND r.RoleName IN (N'Financial Officer',N'Student Affairs Coordinator')) SET @IsFinance=1;
-    IF @IsFinance=0 AND NOT EXISTS (SELECT 1 FROM dbo.Users u JOIN dbo.ClubMemberships cm ON cm.UserID=u.UserID JOIN dbo.ExpenseRequests er ON er.ClubID=cm.ClubID
-        WHERE u.UserID=@ActorUserID AND u.IsActive=1 AND cm.IsActive=1 AND cm.MembershipType=N'Representative'
-          AND (@ExpenseRequestID IS NULL OR er.ExpenseRequestID=@ExpenseRequestID)
-          AND EXISTS (SELECT 1 FROM dbo.UserRoles ur JOIN dbo.Roles r ON r.RoleID=ur.RoleID
-                      WHERE ur.UserID=u.UserID AND r.RoleName=N'Club Representative'))
-        THROW 52001, N'Ödeme kayıtlarını görüntüleme yetkiniz yok.', 1;
+               WHERE u.UserID=@ActorUserID AND u.IsActive=1 AND r.RoleName=N'Financial Officer') SET @IsFinance=1;
+    IF @IsFinance=0
+        THROW 52001, N'Ödeme kayıtlarını yalnızca finans yöneticisi görüntüleyebilir.', 1;
     SELECT p.PaymentID,p.ExpenseRequestID,er.ClubID,c.ClubName,er.EventID,e.Title AS EventTitle,
            p.PaymentAmount,p.PaidAt,p.RecordedByUserID,u.FullName AS RecordedBy,p.IdempotencyKey,p.Notes
     FROM dbo.Payments p JOIN dbo.ExpenseRequests er ON er.ExpenseRequestID=p.ExpenseRequestID
@@ -486,7 +537,7 @@ BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
     IF NOT EXISTS (SELECT 1 FROM dbo.Users u JOIN dbo.UserRoles ur ON ur.UserID=u.UserID JOIN dbo.Roles r ON r.RoleID=ur.RoleID
-                   WHERE u.UserID=@ActorUserID AND u.IsActive=1 AND r.RoleName IN (N'Financial Officer',N'Student Affairs Coordinator'))
+                   WHERE u.UserID=@ActorUserID AND u.IsActive=1 AND r.RoleName=N'Financial Officer')
         THROW 52001, N'Ödeme kaydetmek için finans yetkisi gerekir.', 1;
     IF @PaymentAmount IS NULL OR @PaymentAmount<=0 THROW 52014, N'Ödeme tutarı sıfırdan büyük olmalıdır.', 1;
     IF @IdempotencyKey IS NULL THROW 52016, N'Ödeme tekrarı güvenliği için işlem anahtarı zorunludur.', 1;

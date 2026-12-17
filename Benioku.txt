@@ -1,71 +1,120 @@
-SOCIETAS KULÜP YÖNETİM SİSTEMİ
-Hızlı başlangıç ve proje notları
-Güncelleme: 12.12.2026
+﻿SOCIETAS — BENİOKU / ÇALIŞTIRMA TALİMATLARI
+Ders projesi teslim belgesi
 
-1. AMAÇ VE TEKNOLOJİ
-Flask/Jinja2 web uygulaması; SQL Server veritabanı; vanilla JavaScript arayüz.
-Compose servisleri: db (SQL Server), web (Flask/Gunicorn). A07 için compose.a07-test.yaml içindeki a07-db ayrı ve yalıtılmış test SQL instance'ıdır.
+1. PROJE BİLGİLERİ
 
-2. DOCKER İLE ÇALIŞTIRMA
-Ön koşullar: Docker Desktop Linux containers, SQL Server için kabul edilmiş EULA, ODBC Driver 18 tabanlı web imajı.
+Proje adı       : Societas — Öğrenci Kulüpleri Yönetim Sistemi
+Proje harfi     : D
+S değeri        : 16
+R değeri        : 5
+Kişisel kurallar: K5, K6, K7, K8, K9, K10
+Veritabanı      : Microsoft SQL Server 2025 (geliştirme ortamında kullanılan sürüm)
+Backend         : Python / Flask
+Frontend        : HTML, CSS, JavaScript
+Veritabanı erişimi: pyodbc ve Microsoft ODBC Driver 18
 
-a) .env.example dosyasını .env olarak kopyalayın ve gereken güçlü, benzersiz değerleri yerel ortamda girin. Gerçek değerleri Git'e eklemeyin.
-b) Yapılandırmayı doğrulayın: docker compose config --quiet
-c) SQL servisini başlatın: docker compose up -d db
-d) Yeni/boş SQL Server instance'ında database/schema/seed ve database/security betiklerini README.md içindeki sıraya göre yetkili yönetici bağlantısıyla uygulayın. Var olan veritabanında kurulum betiğini tekrar çalıştırmayın; betik sıfırlama aracı değildir.
-e) Uygulamanın en az ayrıcalıklı SQL principal'ını ve denetim imzalama anahtarını DBA yönergeleriyle oluşturun. Anahtar ve parolaları terminal geçmişine veya bu belgeye yazmayın.
-f) Başlangıç koordinatörü ve gerekli başlangıç tanımlarını oluşturun.
-g) Uygulamayı başlatın: docker compose up -d --build
-h) Giriş: http://127.0.0.1:8080/login (WEB_HOST_PORT ayarlanmışsa o port).
-i) Sağlık kontrolleri: /login ve /health/db. İkincisi gerçek DB sorgusu yürütür.
+Not: SQL Server 2016 üzerinde çalıştığı ayrıca doğrulanmadıkça uygulamanın bu sürümde test edildiği söylenmemelidir.
 
-3. EKRANLAR VE ROLLER
-- Login: e-posta/parola ile oturum açma; CSRF koruması.
-- Dashboard: oturumdaki kullanıcı rolüne göre erişim bağlantıları.
-- Kulübüm (/my-club): Club Representative rolünün etkin kulüp üyelik ve kulüp özetini gösterir.
-- Definitions (/definitions): coordinator için kulüp, etkinlik türü, salon ve ekipman tanımları.
-- Events (/events) ve Participants (/participants): etkinlik başvurusu ve katılımcı iş akışları.
-- Allocations (/allocations): salon ve ekipman tahsisleri.
-- Finance (/finance): bütçe, gider, onay ve ödeme iş akışları.
-- Collaborations (/collaborations): kulüpler arası iş birliği, davet ve görevler.
-- Club Memory (/club-memory): belge, karar, görev ve yönetim devri.
-- Reports (/reports): rol kontrollü rapor ekranı.
+2. UYGULAMAYI ÇALIŞTIRMA
 
-Uygulama rolleri: Student Affairs Coordinator, Club Representative, Financial Officer. Sayfa/route rol kontrolleri uygulama katmanındadır; kayıt kapsamı ve mutasyon yetkileri SQL prosedürlerinde ayrıca uygulanır. Testlerdeki rol sağlayıcıları üretim yapılandırmasında kullanılmaz.
+Ön koşullar:
+- Windows ve PowerShell
+- Python ve requirements.txt dosyasındaki paketler
+- Microsoft SQL Server ve uygun ODBC sürücüsü
+- Docker Desktop (Docker Compose yöntemi kullanılacaksa)
 
-4. VERİTABANI, MIGRATION VE SEED
-Temiz kurulum yalnızca boş/yeni SQL Server instance'ında yapılmalıdır. Migration sırası ve script listesi README.md içindedir. `scripts/setup_database.ps1` mevcut Societas veritabanı varsa durur; otomatik restore/silme yapmaz. Var olan veritabanına şema uygulamadan önce yedek, sürüm ve DBA onayı prosedürünüzü izleyin.
+A. Docker Compose ile çalıştırma
 
-Ana `db` ile A07 `a07-db` farklı SQL Server instance'larıdır. Canlı entegrasyon testlerini yalnızca test bağlantısı hedefi ve DB adı önceden doğrulandıktan sonra çalıştırın. Ana uygulamanın .env dosyasını test hedefi yapmak için değiştirmeyin. A07 test hazırlığı `scripts/setup_a07_test_database.py` ve `compose.a07-test.yaml` ile yönetilir; A06/A09/A10/A11 testleri için test DB'si açıkça belirtilmelidir.
+1. Docker Desktop'ı başlatın ve Linux container modunun etkin olduğunu doğrulayın.
+2. Proje kök dizininde .env.example dosyasını .env adıyla kopyalayın:
+   Copy-Item .env.example .env
+3. .env içindeki örnek değerleri yerel ortamınıza uygun, güçlü ve benzersiz değerlerle değiştirin. Gerçek parolaları GitHub'a veya bu belgenin herkese açık kopyasına koymayın.
+4. Compose yapılandırmasını doğrulayın:
+   docker compose config --quiet
+5. SQL Server hizmetini başlatın:
+   docker compose up -d db
+6. SQL Server sağlık kontrolünün başarılı olmasını bekleyin.
+7. Yalnızca yeni/boş bir veritabanında, README.md dosyasında belirtilen sıraya göre schema, seed ve security SQL betiklerini yetkili SQLCMD oturumundan çalıştırın. Sunucu ve veritabanı adını çalıştırmadan önce doğrulayın.
+8. Uygulama için ayrı ve en az yetkili veritabanı kullanıcısını ve gerekli denetim imzalama yapılandırmasını hazırlayın.
+9. Projenin desteklediği hesap oluşturma yöntemiyle başlangıç koordinatörü hesabını oluşturun.
+10. Web uygulamasını başlatın:
+    docker compose up -d --build
+11. Tarayıcıdan açın:
+    http://127.0.0.1:8080/login
 
-5. TESTLER VE STATİK KONTROLLER
-Standart paket:
-  .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+Not: WEB_HOST_PORT yerel ortamda değiştirilmişse URL'deki portu buna göre düzenleyin. Veritabanı kurulum betiklerini mevcut ve veri içeren bir veritabanında sıfırlama amacıyla çalıştırmayın.
 
-Canlı SQL grupları yalnızca ayrı test DB'lerinde ve test dosyalarının ön koşulları sağlandığında etkinleştirilir:
-  SOCIETAS_RUN_SQLSERVER_TESTS=1  (A07/A06 testlerinin yönergelerini ayrı ayrı izleyin)
-  SOCIETAS_RUN_A09_SQLSERVER_TESTS=1
-  SOCIETAS_RUN_A10_SQLSERVER_TESTS=1
-  SOCIETAS_RUN_A11_SQLSERVER_TESTS=1
+B. Yerel Python ortamında çalıştırma
 
-Ek kontroller:
-  docker compose config --quiet
-  docker compose -f compose.a07-test.yaml config --quiet
-  node --check app/static/js/<dosya>.js
-  git diff --check
+Proje kök dizininde PowerShell açın ve şu komutları çalıştırın:
 
-Her canlı test grubunun raporunda hedef instance ve veritabanı, fixture temizliği, geçme/başarısız/atlanan sayıları yer almalıdır. Skip sonucu başarı değildir.
+    python -m venv .venv
+    .\.venv\Scripts\Activate.ps1
+    python -m pip install -r requirements.txt
 
-6. ÖZELLİK DURUMU VE SINIRLAMALAR
-Kulüpler arası iş birliği (A08), kurumsal hafıza/devir (A09), audit (A10), bütçe (A06), kaynak çakışma/kapasite (A07) ve raporlama (A11) için kod/SQL/test kapsamları vardır. Bu teslim tarihindeki canlı entegrasyon test raporunda A06, A07, A09, A10 ve A11 canlı testleri 14/14 geçmiştir. A08 için aynı canlı SQL kabul grubu ve tarayıcı E2E kanıtı bu rapor kapsamında mevcut değildir.
+SOCIETAS_SECRET_KEY ve SOCIETAS_DB_CONNECTION ortam değişkenlerini kendi yerel kurulumunuza göre ayarlayın. Bu değerleri Git'e eklemeyin. Veritabanı, şema, izinler ve başlangıç hesabı önceden hazırlanmış olmalıdır.
 
-2026-12-12 standart test paketi 118 testte 104 geçti, 14 canlı SQL testi standart modda atlandı, 0 başarısız oldu. Bu 14 test ayrıca izole test veritabanlarında canlı çalıştırılıp geçti. My Club için route/yetki testleri geçmiştir; canlı tarayıcı E2E yapılmamıştır.
+Uygulamayı başlatın:
 
-Ana canlı veritabanı SQL Server 2025 üzerinde çalışıyor. SQL Server 2016 üzerinde canlı kurulum/test yapılmadı; 2016 uyumluluğu doğrulanmış değildir. Resmî ders gereksinim dosyaları çalışma ağacında bulunmadığından veri sayısı ve kabul koşullarına ilişkin kesin uygunluk beyanı yapılamaz.
+    python -m flask --app app:create_app run --host 127.0.0.1 --port 5057
 
-17836 SQL Server log hatalarının kök nedeni belirlenmedi. Son görünen kayıtlar 12.12.2026 11:43 UTC; bu yalnızca incelenen aralıkta yeni kayıt görülmediğini gösterir.
+3. UYGULAMA ROLLERİ
 
-7. GÜVENLİK
-.env, parola, imzalama anahtarı, bağlantı dizesi ve kullanıcı verileri bu dosyaya eklenmemelidir. Belgeleri ve raporları Git'e eklemeden önce gizli bilgi kontrolü yapın. Üretim verisini test fixture'ı olarak kullanmayın. Volume veya veritabanı silme/sıfırlama işlemlerini geliştirme kolaylığı için çalıştırmayın.
+- Student Affairs Coordinator: ortak tanımların ve ilgili başvuru/tahsis süreçlerinin yönetimi.
+- Club Representative: yetkili olduğu kulüp işlemleri, etkinlik ve katılımcı süreçleri.
+- Financial Officer: bütçe, gider talebi, onay ve ödeme süreçleri.
 
-Güncel denetim sonucu ve kanıtlar: reports/SOCIETAS_ASAMA_1_DOGRULAMA_KAYDI.md ve docs/SOCIETAS_ASAMA_1_TEKNIK_RAPOR.docx.
+4. SUNUMDA KULLANILACAK TEST HESAPLARI — TESLİMDEN ÖNCE DOLDURULMALI
+
+Aşağıdaki bilgileri, gerçekten mevcut olan ve giriş yapabildiği doğrulanmış test hesaplarından alın. Hesap veya parola uydurmayın. Her rolün hesabıyla giriş yaparak rol ve erişim izinlerini sunumdan önce test edin.
+
+Rol: Student Affairs Coordinator
+Kullanıcı adı/e-posta: [GERÇEK TEST HESABINI YAZIN]
+Parola: [SUNUM İÇİN AYRILMIŞ TEST PAROLASINI YAZIN]
+
+Rol: Club Representative
+Kullanıcı adı/e-posta: [GERÇEK TEST HESABINI YAZIN]
+Parola: [SUNUM İÇİN AYRILMIŞ TEST PAROLASINI YAZIN]
+
+Rol: Financial Officer
+Kullanıcı adı/e-posta: [GERÇEK TEST HESABINI YAZIN]
+Parola: [SUNUM İÇİN AYRILMIŞ TEST PAROLASINI YAZIN]
+
+Önemli: Bu alanlar yer tutucudur; teslimden önce gerçek test verileriyle doldurulmalıdır. Bu dosya herkese açık GitHub deposunda tutulacaksa yeniden kullanılabilir parolaları buraya yazmayın. Ders teslim kopyasını yalnızca öğretim elemanının istediği güvenli teslim kanalında paylaşın. Kamuya açık bir depoda daha önce yayımlanmış parola varsa değiştirin.
+
+5. KİŞİSEL KURALLAR
+
+Proje harfi: D
+S = 16
+R = 5
+Uygulanması gereken kurallar: K5, K6, K7, K8, K9, K10
+
+Sunum sırasında her kural için:
+1. Kuralı ihlal eden işlemi deneyin ve veritabanı düzeyindeki engeli veya beklenen kaydı/uyarıyı gösterin.
+2. Kurala uygun işlemi deneyin ve başarılı sonucu gösterin.
+3. Kuralın uygulandığı trigger, stored procedure, function, view veya constraint nesnesini açıklayın.
+
+Kuralların tam resmî metinlerini ders yönergesinden doğrulayın; bu belgede resmî metni görülmeden kural açıklaması uydurulmamalıdır.
+
+6. VERİTABANI SÜRÜMÜ VE GÜVENLİ KULLANIM
+
+Kullanılan geliştirme sürümü: Microsoft SQL Server 2025 (container imajı: mcr.microsoft.com/mssql/server:2025-latest).
+
+SQL Server 2016 üzerinde canlı doğrulama ayrıca yapılmalıdır; yalnızca SQL Server 2025 üzerinde çalışmış olmak 2016 uyumluluğunu kanıtlamaz.
+
+- .env dosyasını, parolaları, özel anahtarları veya veritabanı yedeklerini GitHub'a yüklemeyin.
+- Kurulum ve test betiklerini çalıştırmadan önce hedef sunucu/veritabanını doğrulayın.
+- Canlı entegrasyon testlerini yalnızca izole test veritabanında çalıştırın.
+- Mevcut veritabanını silmeyin veya Docker volume'lerini yedek ve etki kontrolü olmadan kaldırmayın.
+
+7. TEST DURUMU
+
+Son bildirilen otomatik test sonucu: 139 başarılı, 21 atlanan test.
+
+Atlanan testler başarılı kabul edilmez. Sunumdan önce atlanma nedenlerini kontrol edin ve gerekli canlı SQL Server testlerini uygun, izole test ortamında çalıştırın.
+
+Temel test komutu:
+
+    python -m pytest -q
+
+Bu belge teslimden önce güncel uygulama durumu ve gerçek test hesaplarıyla gözden geçirilmelidir.

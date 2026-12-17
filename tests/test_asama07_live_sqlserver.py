@@ -70,6 +70,7 @@ class Stage07LiveSqlServerTests(unittest.TestCase):
                 ("coordinator", "A07 disposable coordinator"),
                 ("representative", "A07 disposable representative"),
                 ("representative_other", "A07 disposable second representative"),
+                ("representative_inactive_club", "A07 disposable passive-club representative"),
                 ("representative_no_club", "A07 disposable representative without club"),
                 ("participant_a", "A07 disposable participant A"),
                 ("participant_b", "A07 disposable participant B"),
@@ -85,6 +86,7 @@ class Stage07LiveSqlServerTests(unittest.TestCase):
             cls.coordinator = user_ids["coordinator"]
             cls.representative = user_ids["representative"]
             cls.representative_other = user_ids["representative_other"]
+            cls.representative_inactive_club = user_ids["representative_inactive_club"]
             cls.representative_no_club = user_ids["representative_no_club"]
             cls.participant_a = user_ids["participant_a"]
             cls.participant_b = user_ids["participant_b"]
@@ -95,7 +97,7 @@ class Stage07LiveSqlServerTests(unittest.TestCase):
             if representative_role_row is None:
                 raise RuntimeError("Required representative role is missing from the isolated A07 database.")
             representative_role = representative_role_row[0]
-            for representative_id in (cls.representative, cls.representative_other, cls.representative_no_club):
+            for representative_id in (cls.representative, cls.representative_other, cls.representative_inactive_club, cls.representative_no_club):
                 cursor.execute("INSERT dbo.UserRoles(UserID,RoleID) VALUES(?,?)", representative_id, representative_role)
             cursor.execute("SET NOCOUNT ON; INSERT dbo.Clubs(ClubName,Description,IsActive,FoundedDate,AdvisorName) VALUES(?,?,1,'2026-01-01',N'A07 fixture'); SELECT CONVERT(int,SCOPE_IDENTITY())", cls.tag + "_ACTIVE", "A07 isolated test fixture")
             cls.club_a = cursor.fetchone()[0]
@@ -108,6 +110,10 @@ class Stage07LiveSqlServerTests(unittest.TestCase):
             cls.club_b = cursor.fetchone()[0]
             cursor.execute("SET NOCOUNT ON; INSERT dbo.Clubs(ClubName,Description,IsActive,FoundedDate,AdvisorName) VALUES(?,?,0,'2026-01-01',N'A07 fixture'); SELECT CONVERT(int,SCOPE_IDENTITY())", cls.tag + "_INACTIVE", "A07 isolated test fixture")
             cls.inactive_club = cursor.fetchone()[0]
+            cursor.execute(
+                "INSERT dbo.ClubMemberships(ClubID,UserID,MembershipType,IsActive) VALUES(?,?,N'Representative',1)",
+                cls.inactive_club, cls.representative_inactive_club,
+            )
             cls.halls = []
             for idx in range(24):
                 cursor.execute("SET NOCOUNT ON; INSERT dbo.Halls(HallName,Capacity,Location,IsActive) VALUES(?,?,N'A07 test',1); SELECT CONVERT(int,SCOPE_IDENTITY())", cls.tag + f"_H{idx:02d}", 100)
@@ -444,6 +450,7 @@ class Stage07LiveSqlServerTests(unittest.TestCase):
         with self.assertRaises(pyodbc.Error) as raised:
             self._review(no_hall)
         self.assertIn("52703", str(raised.exception))
+        self.assertEqual(self._event_status(no_hall), "Submitted")
         inactive_hall_event = self._event("_K6_INACTIVE_HALL", 7, allocate=False)
         db = connect()
         try:
@@ -452,19 +459,63 @@ class Stage07LiveSqlServerTests(unittest.TestCase):
             db.commit()
         finally:
             db.close()
+
         with self.assertRaises(pyodbc.Error) as raised:
             self._review(inactive_hall_event)
         self.assertIn("52703", str(raised.exception))
+        self.assertEqual(self._event_status(inactive_hall_event), "Submitted")
         db = connect()
         try:
             cursor = db.cursor()
-            with self.assertRaises(pyodbc.Error):
-                cursor.execute("INSERT dbo.Events(ClubID,EventTypeID,CreatedByUserID,Title,StartDateTime,EndDateTime,ExpectedParticipants,Status) VALUES(?,?,?,?,?,?,1,N'Draft')",
-                               self.club_a, self.event_type, self.coordinator, self.tag + "_K6_BAD_TIME",
-                               datetime(2099, 5, 8, 10), datetime(2099, 5, 8, 10))
-            db.rollback()
+            for suffix, start, end in (
+                ("EQUAL", datetime(2099, 5, 8, 10), datetime(2099, 5, 8, 10)),
+                ("REVERSED", datetime(2099, 5, 8, 11), datetime(2099, 5, 8, 10)),
+            ):
+                with self.subTest(interval=suffix), self.assertRaises(pyodbc.Error):
+                    cursor.execute("INSERT dbo.Events(ClubID,EventTypeID,CreatedByUserID,Title,StartDateTime,EndDateTime,ExpectedParticipants,Status) VALUES(?,?,?,?,?,?,1,N'Draft')",
+                                   self.club_a, self.event_type, self.coordinator, self.tag + "_K6_BAD_TIME_" + suffix,
+                                   start, end)
+                    db.commit()
+                db.rollback()
         finally:
             db.close()
+
+    def test_k6_passive_club_rep_can_create_and_submit_but_not_approve(self):
+        db = connect()
+        try:
+            cursor = db.cursor()
+            clubs = cursor.execute(
+                "EXEC dbo.usp_Club_RepresentativeCurrent ?", self.representative_inactive_club
+            ).fetchall()
+            self.assertEqual([row.ClubID for row in clubs], [self.inactive_club])
+
+            start = datetime(2099, 7, 1, 10)
+            cursor.execute(
+                "EXEC dbo.usp_Event_SaveDraft NULL, ?, ?, ?, ?, ?, ?, ?, ?",
+                self.inactive_club, self.event_type, self.representative_inactive_club,
+                self.tag + "_K6_PASSIVE_DRAFT", self.tag,
+                start, start + timedelta(hours=1), 1,
+            )
+            event_id = cursor.fetchone().EventID
+            db.commit()
+        finally:
+            db.close()
+
+        db = connect()
+        try:
+            cursor = db.cursor()
+            row = cursor.execute(
+                "EXEC dbo.usp_Event_Submit ?, ?", event_id, self.representative_inactive_club
+            ).fetchone()
+            self.assertEqual(row.Status, "Submitted")
+            db.commit()
+        finally:
+            db.close()
+
+        with self.assertRaises(pyodbc.Error) as denied:
+            self._review(event_id)
+        self.assertIn("52702", str(denied.exception))
+        self.assertEqual(self._event_status(event_id), "Submitted")
 
     def test_k7_exact_budget_rejection_rejected_spend_and_rollback(self):
         event_id = self._event("_K7_APPROVED_EVENT", 9)

@@ -27,6 +27,18 @@ class FinanceRepository:
         finally:
             db.close()
 
+    def list_clubs_for_budget(self, actor_id):
+        return self._execute(
+            "EXEC dbo.usp_ClubBudget_ClubList ?",
+            (actor_id,), many=True,
+        )
+
+    def list_events_for_expense(self, actor_id):
+        return self._execute(
+            "EXEC dbo.usp_ExpenseRequest_EventList ?",
+            (actor_id,), many=True,
+        )
+
     def list_budgets(self, actor_id, club_id=None, academic_year=None):
         return self._execute(
             "EXEC dbo.usp_ClubBudget_List ?, ?, ?",

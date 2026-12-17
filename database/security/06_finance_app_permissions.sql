@@ -26,9 +26,11 @@ GRANT SELECT (UserID, FullName, Email, PasswordHash, IsActive) ON dbo.Users TO S
 GRANT SELECT (EventParticipantID, EventID, UserID, Status, CreatedAt, UpdatedAt) ON dbo.EventParticipants TO SocietasAppRole;
 GRANT EXECUTE ON dbo.usp_EventParticipant_Register TO SocietasAppRole;
 GRANT EXECUTE ON dbo.usp_EventParticipant_SetStatus TO SocietasAppRole;
+GRANT EXECUTE ON dbo.usp_ClubBudget_ClubList TO SocietasAppRole;
 GRANT EXECUTE ON dbo.usp_ClubBudget_List TO SocietasAppRole;
 GRANT EXECUTE ON dbo.usp_ClubBudget_Save TO SocietasAppRole;
 GRANT EXECUTE ON dbo.usp_ExpenseRequest_List TO SocietasAppRole;
+GRANT EXECUTE ON dbo.usp_ExpenseRequest_EventList TO SocietasAppRole;
 GRANT EXECUTE ON dbo.usp_ExpenseRequest_Create TO SocietasAppRole;
 GRANT EXECUTE ON dbo.usp_ExpenseRequest_Submit TO SocietasAppRole;
 GRANT EXECUTE ON dbo.usp_ExpenseRequest_Decide TO SocietasAppRole;

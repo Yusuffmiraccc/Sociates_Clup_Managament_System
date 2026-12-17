@@ -102,7 +102,7 @@ class LiveFinanceApiTests(unittest.TestCase):
         rep = "CODEX_A06_20261125_rep@example.invalid"
         outsider = "CODEX_A06_20261125_outsider@example.invalid"
 
-        self.login_as(coordinator)
+        self.login_as(finance_user)
         budgets = self.client.get("/api/finance/budgets?academicYear=2026-2027")
         self.assertEqual(budgets.status_code, 200, budgets.json)
         club_id = self._tagged_club_id()

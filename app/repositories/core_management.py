@@ -94,6 +94,12 @@ class CoreManagementRepository:
     def events(self, actor):
         return self._call("usp_Event_List", (actor,), many=True)
 
+    def representative_dashboard_events(self, actor, club_id):
+        return [
+            event for event in self.events(actor)
+            if event.get("ClubID") == club_id
+        ]
+
     def save_event(
         self,
         actor,

@@ -9,6 +9,14 @@ class FakeFinanceRepository:
         self.calls = []
         self.error = None
 
+    def list_clubs_for_budget(self, *args):
+        self.calls.append(("list_clubs_for_budget", args))
+        return [{"ClubID": 2, "ClubName": "Yazılım Kulübü"}]
+
+    def list_events_for_expense(self, *args):
+        self.calls.append(("list_events_for_expense", args))
+        return [{"EventID": 8, "ClubID": 2, "Title": "Python Atölyesi", "Status": "Approved"}]
+
     def list_budgets(self, *args):
         self.calls.append(("list_budgets", args))
         return [{"ClubID": 2, "AcademicYear": "2026-2027", "BudgetAmount": "100.00"}]
@@ -97,6 +105,20 @@ class FinanceApiTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/finance/budgets").status_code, 401)
         self.assertEqual(self.post("/api/finance/budgets", json={}).status_code, 401)
         self.assertEqual(self.post("/api/finance/payments", json={}).status_code, 401)
+
+    def test_finance_clubs_endpoint_returns_clubs_for_budget_assignment(self):
+        self.login()
+        response = self.client.get("/api/finance/clubs")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["clubs"][0]["ClubName"], "Yazılım Kulübü")
+        self.assertEqual(self.repo.calls[-1][0], "list_clubs_for_budget")
+
+    def test_representative_events_endpoint_returns_event_options(self):
+        self.login()
+        response = self.client.get("/api/finance/events")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["events"][0]["EventID"], 8)
+        self.assertEqual(self.repo.calls[-1][0], "list_events_for_expense")
 
     def test_create_budget_passes_decimal_actor_and_returns_created(self):
         self.login()

@@ -1,44 +1,203 @@
-
+```html
 <!doctype html>
 <html lang="tr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Societas</title>
+  <meta name="csrf-token" content="{{ session['csrf_token'] }}">
+  <title>Ana Panel — Societas</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
-
-  {% if 'Student Affairs Coordinator' in current_roles %}
-    <meta http-equiv="refresh" content="0;url={{ url_for('definitions_page') }}">
-  {% elif 'Club Representative' in current_roles %}
-    <meta http-equiv="refresh" content="0;url={{ url_for('events_page') }}">
-  {% elif 'Finance Officer' in current_roles %}
-    <meta http-equiv="refresh" content="0;url={{ url_for('finance_page') }}">
-  {% endif %}
 </head>
 
-<body>
+<body
+  class="dashboard-page"
+  data-can-events="{{ '1' if 'Student Affairs Coordinator' in current_roles or 'Club Representative' in current_roles else '0' }}"
+  data-can-budget="{{ '1' if 'Club Representative' in current_roles or 'Financial Officer' in current_roles else '0' }}"
+  data-can-halls="{{ '1' if 'Student Affairs Coordinator' in current_roles else '0' }}"
+>
   {% include "_app_header.html" %}
 
-  <main>
-    {% if 'Student Affairs Coordinator' in current_roles %}
-      <h1>Yönlendiriliyorsunuz...</h1>
-      <p>Tanımlar ekranına yönlendiriliyorsunuz.</p>
-      <a href="{{ url_for('definitions_page') }}">Tanımlar ekranına git</a>
+  <main class="dashboard-main">
 
-    {% elif 'Club Representative' in current_roles %}
-      <h1>Yönlendiriliyorsunuz...</h1>
-      <p>Etkinlik Başvuruları ekranına yönlendiriliyorsunuz.</p>
-      <a href="{{ url_for('events_page') }}">Etkinlik Başvurularına git</a>
+    <section class="dashboard-welcome">
+      <div>
+        <span class="welcome-kicker">KULÜP YÖNETİMİ</span>
+        <h1>Merhaba, {{ user_label }} <span aria-hidden="true">👋</span></h1>
+      </div>
 
-    {% elif 'Finance Officer' in current_roles %}
-      <h1>Yönlendiriliyorsunuz...</h1>
-      <p>Bütçe ve Giderler ekranına yönlendiriliyorsunuz.</p>
-      <a href="{{ url_for('finance_page') }}">Bütçe ve Giderler ekranına git</a>
+      {% if 'Club Representative' in current_roles %}
+      <a class="button-link" href="{{ url_for('events_page') }}">
+        ＋ Etkinlik başvurusu
+      </a>
+      {% endif %}
+    </section>
 
-    {% else %}
-      <h1>Erişim reddedildi</h1>
-      <p>Hesabınıza atanmış geçerli bir rol bulunamadı.</p>
-    {% endif %}
+    <p id="dashboard-message" class="dashboard-message" role="status" aria-live="polite">
+      Özet bilgiler mevcut uygulama servislerinden yükleniyor…
+    </p>
+
+    <section class="dashboard-stats" aria-label="Genel istatistikler">
+
+      <article class="dash-stat stat-blue">
+        <span class="dash-stat-icon" aria-hidden="true">♧</span>
+        <div>
+          <strong id="club-count">—</strong>
+          <span>Aktif Kulüp</span>
+          <small>Görüntüleme yetkiniz dahilinde</small>
+        </div>
+      </article>
+
+      <article class="dash-stat stat-mint">
+        <span class="dash-stat-icon" aria-hidden="true">▦</span>
+        <div>
+          <strong id="event-count">—</strong>
+          <span>Etkinlik</span>
+          <small>Görüntüleme yetkiniz dahilinde</small>
+        </div>
+      </article>
+
+      <article class="dash-stat stat-peach">
+        <span class="dash-stat-icon" aria-hidden="true">◷</span>
+        <div>
+          <strong id="pending-count">—</strong>
+          <span>Bekleyen Başvuru</span>
+          <small>İncelenmesi beklenen başvurular</small>
+        </div>
+      </article>
+
+      {% if 'Student Affairs Coordinator' not in current_roles %}
+      <article class="dash-stat stat-lilac">
+        <span class="dash-stat-icon" aria-hidden="true">₺</span>
+        <div>
+          <strong id="budget-remaining">—</strong>
+          <span>Kalan Bütçe</span>
+          <small id="budget-note">Bütçe verisi yükleniyor</small>
+        </div>
+      </article>
+      {% endif %}
+
+    </section>
+
+    <section class="dashboard-grid">
+
+      <!-- Yaklaşan Etkinlikler -->
+      <article class="dash-panel">
+        <header class="dash-panel-head">
+          <div class="dash-panel-title">
+            <span class="panel-icon">▦</span>
+            <div>
+              <h2>Yaklaşan Etkinlikler</h2>
+              <p>Tarihi en yakın etkinlikler</p>
+            </div>
+          </div>
+          <a class="dash-link" href="{{ url_for('events_page') }}">
+            Etkinliklere git →
+          </a>
+        </header>
+
+        <div class="table-wrap">
+          <table class="dash-table">
+            <thead>
+              <tr>
+                <th>Tarih</th>
+                <th>Etkinlik</th>
+                <th>Kulüp</th>
+                <th>Saat</th>
+                <th>Durum</th>
+              </tr>
+            </thead>
+            <tbody id="upcoming-events">
+              <tr>
+                <td colspan="5">Veriler yükleniyor…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- Bütçe Özeti: Öğrenci İşleri Koordinatörü dışındaki roller -->
+      {% if 'Student Affairs Coordinator' not in current_roles %}
+      <article class="dash-panel">
+        <header class="dash-panel-head">
+          <div class="dash-panel-title">
+            <span class="panel-icon peach-icon">₺</span>
+            <div>
+              <h2>Bütçe Özeti</h2>
+              <p>Yetkiniz olan yıllık bütçeler</p>
+            </div>
+          </div>
+          <a class="dash-link" href="{{ url_for('finance_page') }}">
+            Finansa git →
+          </a>
+        </header>
+
+        <div class="budget-summary" id="budget-summary">
+          <p>Bütçe verisi bekleniyor.</p>
+        </div>
+      </article>
+      {% endif %}
+
+      <!-- Son Başvurular -->
+      <article class="dash-panel">
+        <header class="dash-panel-head">
+          <div class="dash-panel-title">
+            <span class="panel-icon lilac-icon">▤</span>
+            <div>
+              <h2>Son Başvurular</h2>
+              <p>Etkinlik başvuru durumları</p>
+            </div>
+          </div>
+          <a class="dash-link" href="{{ url_for('events_page') }}">
+            Tüm başvurular →
+          </a>
+        </header>
+
+        <div class="table-wrap">
+          <table class="dash-table">
+            <thead>
+              <tr>
+                <th>Kulüp</th>
+                <th>Etkinlik</th>
+                <th>Durum</th>
+                <th>Başvuru Tarihi</th>
+              </tr>
+            </thead>
+            <tbody id="recent-applications">
+              <tr>
+                <td colspan="4">Veriler yükleniyor…</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <!-- Salon Kullanımı -->
+      <article class="dash-panel">
+        <header class="dash-panel-head">
+          <div class="dash-panel-title">
+            <span class="panel-icon">▥</span>
+            <div>
+              <h2>Salon Kullanımı</h2>
+              <p>Raporlama servisinden sağlanan kayıtlar</p>
+            </div>
+          </div>
+          <a class="dash-link" href="{{ url_for('reports_page') }}">
+            Raporlara git →
+          </a>
+        </header>
+
+        <div id="hall-summary" class="hall-summary">
+          <p>
+            Salon kullanım oranı, uygulamadaki rapor çıktısı bu ölçümü
+            sağlamadığından hesaplanmıyor.
+          </p>
+        </div>
+      </article>
+
+    </section>
   </main>
+
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
 </body>
 </html>
+```

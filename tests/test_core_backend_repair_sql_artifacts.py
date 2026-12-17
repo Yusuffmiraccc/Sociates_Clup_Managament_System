@@ -58,10 +58,17 @@ class CoreBackendRepairSqlArtifactTests(unittest.TestCase):
         self.assertIn("r.RoleName=N'Club Representative'", CORE_SCHEMA)
         self.assertIn("m.MembershipType=N'Representative'", CORE_SCHEMA)
         self.assertIn("e.Status=N'Draft'", CORE_SCHEMA)
-        self.assertIn('event.CanSubmit === true', EVENTS_JS)
+        # Draft submission stays visible when older deployed list procedures
+        # omit the advisory CanSubmit field. The submit API/SQL procedure owns
+        # authorization and the seven-day business rule.
+        self.assertIn('if (status === "Draft")', EVENTS_JS)
+        self.assertIn('api(`/api/events/${event.EventID}/submit`, "POST", {})', EVENTS_JS)
         save_draft = CORE_SCHEMA.split("ALTER PROCEDURE dbo.usp_Event_SaveDraft", 1)[1].split("ALTER PROCEDURE dbo.usp_Event_Submit", 1)[0]
         submit = CORE_SCHEMA.split("ALTER PROCEDURE dbo.usp_Event_Submit", 1)[1].split("ALTER PROCEDURE dbo.usp_Event_Cancel", 1)[0]
         self.assertNotIn("DATEADD(DAY,7", save_draft)
+        self.assertIn("IF @CreatedByUserID<>@ActorUserID", submit)
+        self.assertIn("@Status<>N'Draft'", submit)
+        self.assertIn("52383", submit)
         self.assertIn("DATEADD(DAY,7", submit)
         self.assertIn("52388", submit)
         self.assertIn('name="eventTypeId" id="event-type-id"', EVENTS_HTML)

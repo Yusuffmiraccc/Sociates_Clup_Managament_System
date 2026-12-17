@@ -244,7 +244,7 @@ ALTER PROCEDURE dbo.usp_Event_SaveDraft @EventID int=NULL,@ClubID int,@EventType
 BEGIN
  SET NOCOUNT ON; SET XACT_ABORT ON;
  IF @StartDateTime>=@EndDateTime OR @ExpectedParticipants<1 OR NULLIF(LTRIM(RTRIM(@Title)),N'') IS NULL THROW 52331,N'Etkinlik bilgileri veya tarih aralığı geçersiz.',1;
- IF NOT EXISTS(SELECT 1 FROM dbo.Users u JOIN dbo.ClubMemberships m ON m.UserID=u.UserID JOIN dbo.Clubs c ON c.ClubID=m.ClubID JOIN dbo.UserRoles ur ON ur.UserID=u.UserID JOIN dbo.Roles r ON r.RoleID=ur.RoleID WHERE u.UserID=@ActorUserID AND u.IsActive=1 AND m.ClubID=@ClubID AND m.IsActive=1 AND m.MembershipType=N'Representative' AND r.RoleName=N'Club Representative' AND c.IsActive=1) THROW 52332,N'Etkinlik yalnızca kendi aktif kulübünün temsilcisi tarafından düzenlenebilir.',1;
+ IF NOT EXISTS(SELECT 1 FROM dbo.Users u JOIN dbo.ClubMemberships m ON m.UserID=u.UserID JOIN dbo.Clubs c ON c.ClubID=m.ClubID JOIN dbo.UserRoles ur ON ur.UserID=u.UserID JOIN dbo.Roles r ON r.RoleID=ur.RoleID WHERE u.UserID=@ActorUserID AND u.IsActive=1 AND m.ClubID=@ClubID AND m.IsActive=1 AND m.MembershipType=N'Representative' AND r.RoleName=N'Club Representative') THROW 52332,N'Etkinlik yalnızca temsilcisi olduğunuz kulüp için düzenlenebilir.',1;
  IF NOT EXISTS(SELECT 1 FROM dbo.EventTypes WHERE EventTypeID=@EventTypeID AND IsActive=1) THROW 52333,N'Etkinlik türü bulunamadı veya pasif.',1;
  IF @EventID IS NULL INSERT dbo.Events(ClubID,EventTypeID,CreatedByUserID,Title,Description,StartDateTime,EndDateTime,ExpectedParticipants,Status) VALUES(@ClubID,@EventTypeID,@ActorUserID,LTRIM(RTRIM(@Title)),@Description,@StartDateTime,@EndDateTime,@ExpectedParticipants,N'Draft');
  ELSE BEGIN UPDATE dbo.Events SET EventTypeID=@EventTypeID,Title=LTRIM(RTRIM(@Title)),Description=@Description,StartDateTime=@StartDateTime,EndDateTime=@EndDateTime,ExpectedParticipants=@ExpectedParticipants WHERE EventID=@EventID AND ClubID=@ClubID AND CreatedByUserID=@ActorUserID AND Status=N'Draft'; IF @@ROWCOUNT=0 THROW 52334,N'Yalnızca kendi taslak etkinliğinizi düzenleyebilirsiniz.',1; END;
@@ -505,7 +505,6 @@ BEGIN
     WHERE m.UserID = @ActorUserID
       AND m.IsActive = 1
       AND m.MembershipType = N'Representative'
-      AND c.IsActive = 1
     ORDER BY c.ClubName;
 END;
 GO

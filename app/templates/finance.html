@@ -7,50 +7,97 @@
   <title>Bütçe ve finans — Societas</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 </head>
-<body>
+<body data-roles='{{ current_roles|tojson }}'>
   {% include "_app_header.html" %}
   <main>
     <h1>Bütçe ve finans</h1>
-        <p id="finance-message" role="status" aria-live="polite"></p>
+    <p id="finance-message" role="status" aria-live="polite"></p>
 
+    {% if "Financial Officer" in current_roles %}
     <section aria-labelledby="budget-heading">
       <h2 id="budget-heading">Yıllık kulüp bütçeleri</h2>
+      <p>Kulüp ve akademik yıl seçerek yıllık bütçe atayabilirsiniz. Kaydetme işlemi mevcut bütçeyi günceller veya yeni kayıt oluşturur.</p>
       <form id="budget-form">
-        <label>Kulüp numarası <input name="clubId" type="number" min="1" required></label>
-        <label>Akademik yıl (YYYY-YYYY) <input name="academicYear" pattern="[0-9]{4}-[0-9]{4}" placeholder="2026-2027" required></label>
-        <label>Bütçe (TL) <input name="budgetAmount" type="number" min="0" step="0.01" required></label>
+        <label>Kulüp
+          <select name="clubId" id="budget-club" required>
+            <option value="">Kulüpler yükleniyor…</option>
+          </select>
+        </label>
+        <label>Akademik yıl (YYYY-YYYY)
+          <input name="academicYear" pattern="[0-9]{4}-[0-9]{4}" placeholder="2026-2027" required>
+        </label>
+        <label>Yıllık bütçe (TL)
+          <input name="budgetAmount" type="number" min="0" step="0.01" placeholder="Örn. 25000" required>
+        </label>
         <button type="submit">Bütçeyi kaydet</button>
       </form>
+      <h3>Atanmış bütçeler</h3>
       <ul id="budget-list" aria-label="Kulüp bütçeleri"></ul>
     </section>
+    {% endif %}
 
     <section aria-labelledby="expense-heading">
-      <h2 id="expense-heading">Gider talepleri</h2>
+      <h2 id="expense-heading">Gider talepleri ve ödeme durumu</h2>
+      {% if "Club Representative" in current_roles %}
       <form id="expense-form">
-        <label>Etkinlik numarası <input name="eventId" type="number" min="1" required></label>
-        <label>Akademik yıl <input name="academicYear" pattern="[0-9]{4}-[0-9]{4}" placeholder="2026-2027" required></label>
-        <label>Gider türü <input name="expenseType" maxlength="100" required></label>
-        <label>Tutar (TL) <input name="amount" type="number" min="0.01" step="0.01" required></label>
-        <label>Açıklama <textarea name="description" maxlength="1000"></textarea></label>
-        <label>Kaydetme biçimi
-          <select name="initialStatus"><option value="Pending">Gönder ve incelemeye al</option><option value="Draft">Taslak olarak kaydet</option></select>
+        <label>Etkinlik
+          <select name="eventId" id="expense-event" required>
+            <option value="">Kulübünüzün uygun etkinlikleri yükleniyor…</option>
+          </select>
         </label>
-        <button type="submit">Talep oluştur</button>
+        <label>Akademik yıl (YYYY-YYYY)
+          <input name="academicYear" pattern="[0-9]{4}-[0-9]{4}" placeholder="2026-2027" required>
+        </label>
+        <label>Gider türü
+          <input name="expenseType" maxlength="100" placeholder="Örn. Baskı, ulaşım, malzeme" required>
+        </label>
+        <label>Tutar (TL)
+          <input name="amount" type="number" min="0.01" step="0.01" required>
+        </label>
+        <label>Açıklama
+          <textarea name="description" maxlength="1000"></textarea>
+        </label>
+        <label>Kaydetme biçimi
+          <select name="initialStatus">
+            <option value="Pending">Gönder ve incelemeye al</option>
+            <option value="Draft">Taslak olarak kaydet</option>
+          </select>
+        </label>
+        <button type="submit">Gider talebi oluştur</button>
       </form>
-      <ul id="expense-list" aria-label="Gider talepleri"></ul>
+      {% endif %}
+      <ul id="expense-list" aria-label="Gider talepleri ve ödeme durumları"></ul>
     </section>
 
+    {% if "Financial Officer" in current_roles %}
     <section aria-labelledby="payment-heading">
       <h2 id="payment-heading">Ödeme kaydı</h2>
+      <p>Ödemeler yalnızca finans yöneticisi tarafından kaydedilir. Yalnızca onaylanmış ve henüz tamamen ödenmemiş talepler listelenir.</p>
       <form id="payment-form">
-        <label>Onaylı gider talebi <select name="expenseRequestId" id="payment-expense" required></select></label>
-        <label>Ödeme tutarı (TL) <input name="paymentAmount" type="number" min="0.01" step="0.01" required></label>
-        <label>Not <input name="notes" maxlength="500"></label>
-        <button type="submit">Ödeme kaydet</button>
+        <label>Onaylı gider talebi
+          <select name="expenseRequestId" id="payment-expense" required>
+            <option value="">Gider talepleri yükleniyor…</option>
+          </select>
+        </label>
+        <p id="payment-remaining" aria-live="polite">Ödeme kaydı için bir gider talebi seçin.</p>
+        <div class="form-row">
+          <label>Ödeme tutarı (TL)
+            <input name="paymentAmount" id="payment-amount" type="number" min="0.01" step="0.01" placeholder="Örn. 1000" required>
+          </label>
+          <label>Ödeme tarihi
+            <input name="paidAt" id="payment-date" type="date" required>
+          </label>
+        </div>
+        <label>Açıklama / not
+          <input name="notes" maxlength="500" placeholder="Örn. Fatura ödemesi">
+        </label>
+        <button type="submit">Ödemeyi kaydet</button>
       </form>
+      <h3>Son ödeme kayıtları</h3>
       <ul id="payment-list" aria-label="Ödeme geçmişi"></ul>
     </section>
+    {% endif %}
   </main>
-  <script src="{{ url_for('static', filename='js/finance.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='js/finance.js') }}?v=20261215-finance-diagnostic" defer></script>
 </body>
 </html>

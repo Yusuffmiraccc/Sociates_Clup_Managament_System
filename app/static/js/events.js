@@ -165,7 +165,11 @@
     }
 
     if (mode === "representative") {
-      if (status === "Draft" && event.CanSubmit === true) {
+      // Keep the submit action visible for every draft. Older versions of
+      // usp_Event_List may not return CanSubmit, which previously hid the
+      // button even when the event was eligible. The submit endpoint and
+      // usp_Event_Submit remain authoritative for the seven-day rule.
+      if (status === "Draft") {
         addAction(item, "Başvuruyu Gönder", () =>
           api(`/api/events/${event.EventID}/submit`, "POST", {})
         );

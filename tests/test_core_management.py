@@ -12,6 +12,7 @@ class FakeCoreRepository:
         self.error = None
         self.club_rows = [{"ClubID": 2, "ClubName": "Test Club", "IsActive": True}]
         self.event_type_rows = [{"EventTypeID": 3, "EventTypeName": "Seminar", "IsActive": True}]
+        self.event_rows = []
 
     def _call(self, name, *args):
         self.calls.append((name, args))
@@ -34,6 +35,10 @@ class FakeCoreRepository:
         return self.event_type_rows
     def save_event_type(self, *args): return self._call("save_event_type", *args)
     def events(self, actor): return self._call("events", actor)
+    def representative_dashboard_events(self, actor, club_id):
+        self.calls.append(("representative_dashboard_events", (actor, club_id)))
+        if self.error: raise self.error
+        return [event for event in self.event_rows if event["ClubID"] == club_id]
     def save_event(self, *args): return self._call("save_event", *args)
     def submit_event(self, *args): return self._call("submit_event", *args)
     def review_event(self, *args): return self._call("review_event", *args)
@@ -86,6 +91,51 @@ class CoreManagementApiTests(unittest.TestCase):
         self.assertEqual(types.json["eventTypes"], self.repo.event_type_rows)
         self.assertEqual(self.repo.calls[0], ("representative_clubs", (17,)))
         self.assertEqual(self.repo.calls[1], ("event_types", (17,)))
+
+    def test_dashboard_event_summary_is_server_scoped_to_active_representative_club(self):
+        self.login()
+        self.repo.club_rows = [{"ClubID": 9, "ClubName": "My Club", "IsActive": True}]
+        self.repo.event_rows = [
+            {"EventID": 1, "ClubID": 9, "Title": "My event"},
+            {"EventID": 2, "ClubID": 99, "Title": "Other club event"},
+        ]
+
+        response = self.client.get("/api/dashboard/events?clubId=99")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["events"], [self.repo.event_rows[0]])
+        self.assertIn(("representative_dashboard_events", (17, 9)), self.repo.calls)
+
+    def test_passive_representative_club_can_create_event_draft(self):
+        self.login()
+        self.repo.club_rows = [{"ClubID": 9, "ClubName": "Passive club", "IsActive": False}]
+        start = datetime.now().replace(microsecond=0) + timedelta(days=14)
+        response = self.mutate("post", "/api/events", {
+            "eventTypeId": 3,
+            "title": "Passive club event",
+            "startDateTime": start.isoformat(timespec="minutes"),
+            "endDateTime": (start + timedelta(hours=1)).isoformat(timespec="minutes"),
+            "expectedParticipants": 1,
+        })
+        self.assertEqual(response.status_code, 201)
+        self.assertIn(("representative_clubs", (17,)), self.repo.calls)
+        self.assertEqual(self.repo.calls[-1][0], "save_event")
+        self.assertEqual(self.repo.calls[-1][1][2], 9)
+
+    def test_event_review_k6_errors_are_clear_and_do_not_expose_sql_details(self):
+        self.login()
+        for code, message in (
+            (52702, "Bu kulüp pasif durumda olduğu için etkinlik onaylanamaz."),
+            (52703, "Etkinlik onayı için etkinliğe ait aktif salon tahsisi gereklidir."),
+            (52704, "Etkinlik başlangıç zamanı bitiş zamanından önce olmalıdır."),
+        ):
+            with self.subTest(code=code):
+                self.repo.error = pyodbc.Error("sql", f"[SQL Server]private detail ({code})")
+                response = self.mutate("post", "/api/events/12/review", {"decision": "Approved"})
+                self.assertEqual(response.status_code, 409)
+                self.assertEqual(response.json["error"], message)
+                self.assertNotIn("private detail", response.text)
+        self.repo.error = None
 
     def test_current_representative_club_database_errors_are_actionable(self):
         self.login()
@@ -182,7 +232,8 @@ class CoreManagementApiTests(unittest.TestCase):
         response = self.mutate("post", "/api/resources/halls", {
             "hallName": "Main Hall", "capacity": 10,
         })
-        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("Salon", response.json["error"])
         self.assertNotIn("7 gün", response.json["error"])
 
     def test_invalid_equipment_stock_rejected_before_database(self):

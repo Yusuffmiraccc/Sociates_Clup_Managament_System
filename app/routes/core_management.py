@@ -117,6 +117,33 @@ def _error(error):
                 "Etkinlik bir iş birliği kaydına bağlı olduğu "
                 "için etkinlik silinemiyor."
             ),
+            52312: "Kulüp adı zorunludur.",
+            52313: "Güncellenecek kulüp kaydı bulunamadı.",
+            52322: "Etkinlik türü adı zorunludur.",
+            52323: "Güncellenecek etkinlik türü kaydı bulunamadı.",
+            52340: "Aktif kullanıcı bulunamadı. Lütfen yeniden giriş yapın.",
+            52341: "Aktif kullanıcı bulunamadı. Lütfen yeniden giriş yapın.",
+            52342: "Etkinlik bulunamadı.",
+            52343: "Etkinlik durumu veya zaman aralığı nedeniyle işlem yapılamıyor.",
+            52344: "Salon bulunamadı veya aktif değil.",
+            52345: "Salon kapasitesi etkinliğin beklenen katılımcı sayısı için yetersiz.",
+            52346: "Etkinliğe zaten aktif bir salon tahsis edilmiş.",
+            52347: "Salon aynı saat aralığında başka bir etkinliğe tahsis edilmiş.",
+            52350: "Ekipman miktarı pozitif bir sayı olmalıdır.",
+            52352: "Etkinlik bu ekipman tahsisi için uygun durumda değil.",
+            52353: "Ekipman bulunamadı veya aktif değil.",
+            52354: "Bu ekipman etkinliğe zaten tahsis edilmiş.",
+            52355: "İstenen miktar kullanılabilir ekipman miktarını aşıyor.",
+            52358: "Etkinlik iptal edilemiyor veya işlem yetkiniz yok.",
+            52360: "Salon adı ve pozitif kapasite gereklidir.",
+            52361: "Güncellenecek salon kaydı bulunamadı.",
+            52363: "Ekipman bilgileri geçersiz; miktarları kontrol edin.",
+            52364: "Güncellenecek ekipman kaydı bulunamadı.",
+            52366: "Aktif tahsis veya katılımcı kapasitesi salon değişikliğini engelliyor.",
+            52367: "Aktif ekipman tahsisi nedeniyle stok azaltılamıyor veya ekipman pasifleştirilemiyor.",
+            52702: "Bu kulüp pasif durumda olduğu için etkinlik onaylanamaz.",
+            52703: "Etkinlik onayı için etkinliğe ait aktif salon tahsisi gereklidir.",
+            52704: "Etkinlik başlangıç zamanı bitiş zamanından önce olmalıdır.",
         }
 
         if code in forbidden:
@@ -131,7 +158,7 @@ def _error(error):
             session.clear()
             return jsonify(error=messages[code]), 401
 
-        if code in {52331, 52333}:
+        if code in {52331, 52333, 52312, 52322, 52360, 52363}:
             return jsonify(error=messages[code]), 400
 
         if code == 52334:
@@ -140,7 +167,10 @@ def _error(error):
         if code in {52384, 52385}:
             return jsonify(error="Etkinlik bulunamadı veya başvuru yetkiniz yok."), 404
 
-        if code in {52386, 52387, 52388}:
+        if code in {52313, 52323, 52361, 52364, 52349, 52357}:
+            return jsonify(error=messages[code]), 404
+
+        if code in {52386, 52387, 52388, 52343, 52344, 52345, 52346, 52347, 52352, 52353, 52354, 52355, 52358, 52366, 52367}:
             return jsonify(error=messages[code]), 409
 
         if code in messages:
@@ -376,6 +406,32 @@ def update_event_type(event_type_id):
 @core.get("/events")
 def list_events():
     return _run(lambda actor: {"events": _repo().events(actor)})
+
+
+@core.get("/dashboard/events")
+def list_dashboard_events():
+    actor, failure = _need_actor()
+
+    if failure:
+        return failure
+
+    try:
+        clubs = _repo().representative_clubs(actor)
+        if not clubs:
+            return jsonify(error="Etkinlik özeti için etkin kulüp temsilciliği bulunamadı."), 404
+        if len(clubs) != 1:
+            return jsonify(error="Etkinlik özeti için tek bir etkin kulüp temsilciliği gerekli."), 409
+
+        club_id = clubs[0].get("ClubID")
+        if not isinstance(club_id, int) or isinstance(club_id, bool) or club_id < 1:
+            return jsonify(error="Etkin kulüp bilgisi doğrulanamadı."), 503
+
+        # The client cannot choose a club. Scope is resolved from the signed-in
+        # actor's active representative membership and enforced before response.
+        events = _repo().representative_dashboard_events(actor, club_id)
+        return jsonify(events=events)
+    except pyodbc.Error as error:
+        return _error(error)
 
 
 def _event_payload(event_id=None, club_id=None):

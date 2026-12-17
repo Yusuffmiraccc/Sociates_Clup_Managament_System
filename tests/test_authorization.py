@@ -12,6 +12,8 @@ class AuthorizationTests(unittest.TestCase):
         self.repository.allocations.return_value = []
         self.repository.equipment_allocations.return_value = []
         self.finance_repository = Mock()
+        self.finance_repository.list_clubs_for_budget.return_value = [{"ClubID": 5, "ClubName": "Test Kulübü"}]
+        self.finance_repository.list_events_for_expense.return_value = [{"EventID": 7, "Title": "Test Etkinliği", "Status": "Approved"}]
         self.finance_repository.save_budget.return_value = {"WasCreated": True}
         self.audit = Mock()
         self.app = create_app({
@@ -34,6 +36,25 @@ class AuthorizationTests(unittest.TestCase):
     def test_anonymous_api_is_401(self):
         self.assertEqual(self.client.get("/api/clubs").status_code, 401)
 
+    def test_dashboard_event_summary_is_representative_only(self):
+        self.login()
+        for role in (COORDINATOR, FINANCIAL_OFFICER):
+            with self.subTest(role=role):
+                self.roles = [role]
+                self.assertEqual(self.client.get("/api/dashboard/events").status_code, 403)
+
+    def test_dashboard_role_flags_preserve_existing_multi_role_precedence(self):
+        self.login()
+        for roles, expected in (
+            ([COORDINATOR, CLUB_REPRESENTATIVE], ('data-can-events="1"', 'data-can-budget="1"', 'data-can-halls="1"')),
+            ([CLUB_REPRESENTATIVE, FINANCIAL_OFFICER], ('data-can-events="1"', 'data-can-budget="1"', 'data-can-halls="0"')),
+        ):
+            with self.subTest(roles=roles):
+                self.roles = roles
+                html = self.client.get("/dashboard").get_data(as_text=True)
+                for flag in expected:
+                    self.assertIn(flag, html)
+
     def test_my_club_page_is_limited_to_club_representatives(self):
         self.login()
         self.roles = [FINANCIAL_OFFICER]
@@ -55,18 +76,14 @@ class AuthorizationTests(unittest.TestCase):
                 for path in denied:
                     self.assertEqual(self.client.get(path).status_code, 403, path)
 
-    def test_dashboard_redirects_to_role_default(self):
+    def test_dashboard_renders_for_each_authorized_role(self):
         self.login()
-        for role, destination in (
-            (COORDINATOR, "/definitions"),
-            (CLUB_REPRESENTATIVE, "/events"),
-            (FINANCIAL_OFFICER, "/finance"),
-        ):
+        for role in (COORDINATOR, CLUB_REPRESENTATIVE, FINANCIAL_OFFICER):
             with self.subTest(role=role):
                 self.roles = [role]
                 response = self.client.get("/dashboard")
-                self.assertEqual(response.status_code, 302)
-                self.assertEqual(response.headers["Location"], destination)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("Ana Panel", response.get_data(as_text=True))
 
     def test_navigation_uses_database_role_names(self):
         self.login()
@@ -130,6 +147,22 @@ class AuthorizationTests(unittest.TestCase):
         }, headers={"X-CSRF-Token": "csrf-test"})
         self.assertEqual(response.status_code, 201)
         self.finance_repository.save_budget.assert_called_once()
+
+    def test_finance_only_budget_and_event_option_routes(self):
+        self.login()
+        self.roles = [FINANCIAL_OFFICER]
+        response = self.client.get("/api/finance/clubs")
+        self.assertEqual(response.status_code, 200)
+        self.finance_repository.list_clubs_for_budget.assert_called_once_with(17)
+        self.assertEqual(self.client.get("/api/finance/events").status_code, 403)
+
+        self.finance_repository.reset_mock()
+        self.roles = [CLUB_REPRESENTATIVE]
+        self.assertEqual(self.client.get("/api/finance/clubs").status_code, 403)
+        self.assertEqual(self.client.get("/api/finance/events").status_code, 200)
+        self.finance_repository.list_clubs_for_budget.assert_not_called()
+        self.finance_repository.list_events_for_expense.assert_called_once_with(17)
+        self.assertEqual(self.client.get("/api/finance/payments").status_code, 403)
 
     def test_representative_cannot_manage_budget(self):
         self.login()

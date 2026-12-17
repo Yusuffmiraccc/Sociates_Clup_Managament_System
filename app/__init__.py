@@ -100,13 +100,18 @@ def create_app(config=None):
             return redirect(url_for("auth.login", next=request.full_path))
         from app.authorization import load_current_roles, COORDINATOR, CLUB_REPRESENTATIVE, FINANCIAL_OFFICER
         roles = load_current_roles()
-        if COORDINATOR in roles:
-            return redirect(url_for("definitions_page"))
-        if CLUB_REPRESENTATIVE in roles:
-            return redirect(url_for("events_page"))
-        if FINANCIAL_OFFICER in roles:
-            return redirect(url_for("finance_page"))
-        abort(403)
+        if not set(roles).intersection({COORDINATOR, CLUB_REPRESENTATIVE, FINANCIAL_OFFICER}):
+            abort(403)
+        role_labels = {
+            COORDINATOR: "Öğrenci İşleri Koordinatörü",
+            CLUB_REPRESENTATIVE: "Kulüp Temsilcisi",
+            FINANCIAL_OFFICER: "Mali İşler Sorumlusu",
+        }
+        return render_template(
+            "dashboard.html",
+            user_label=f"Kullanıcı #{session['user_id']}",
+            role_labels=[role_labels[role] for role in roles if role in role_labels],
+        )
 
     @app.get("/my-club")
     def my_club_page():

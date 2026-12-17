@@ -148,7 +148,7 @@
     // Etkinlik açılır listeleri
     // --------------------------------------------------
 
-    function isApprovedEvent(event) {
+    function getEventStatus(event) {
         const status = getField(
             event,
             "Status",
@@ -159,21 +159,28 @@
             "approvalStatus"
         );
 
-        if (typeof status !== "string") {
-            return false;
-        }
+        return typeof status === "string"
+            ? status.trim().toLowerCase()
+            : "";
+    }
 
+    function isSelectableEvent(event) {
+        // Taslak etkinlikler de listede görünsün. İptal ve reddedilmiş
+        // kayıtları kaynak/iş akışı kuralları gereği seçime açmıyoruz.
         return [
+            "draft",
+            "submitted",
             "approved",
+            "taslak",
+            "gönderildi",
+            "gonderildi",
             "onaylandı",
-            "onaylandi",
-            "onaylandı ",
-            "onaylandi "
-        ].includes(status.trim().toLowerCase());
+            "onaylandi"
+        ].includes(getEventStatus(event));
     }
 
     function renderEventOptions(events) {
-        const approvedEvents = events.filter(isApprovedEvent);
+        const selectableEvents = events.filter(isSelectableEvent);
 
         const selectors = [
             document.querySelector("#hall-event-select"),
@@ -186,12 +193,12 @@
             addOption(
                 select,
                 "",
-                approvedEvents.length
+                selectableEvents.length
                     ? "Etkinlik seçiniz..."
-                    : "Onaylanmış etkinlik bulunamadı"
+                    : "Uygun etkinlik bulunamadı"
             );
 
-            approvedEvents.forEach((event) => {
+            selectableEvents.forEach((event) => {
                 const eventId = getField(
                     event,
                     "EventID",
@@ -209,20 +216,17 @@
                     "eventName"
                 ) || "Başlıksız etkinlik";
 
-                const club = getField(
-                    event,
-                    "ClubName",
-                    "clubName"
-                );
-
-                const label = club
-                    ? `${title} — ${club}`
-                    : title;
+                const club = getField(event, "ClubName", "clubName");
+                const status = getField(event, "Status", "status") || "Durum bilinmiyor";
+                const label = [
+                    club ? `${title} — ${club}` : title,
+                    `[${status}]`
+                ].join(" ");
 
                 addOption(select, eventId, label);
             });
 
-            select.disabled = approvedEvents.length === 0;
+            select.disabled = selectableEvents.length === 0;
         });
     }
 
@@ -643,7 +647,7 @@
 
             if (!eventId || !hallId) {
                 setMessage(
-                    "Lütfen onaylanmış bir etkinlik ve salon seçin."
+                    "Lütfen bir etkinlik ve salon seçin."
                 );
                 return;
             }

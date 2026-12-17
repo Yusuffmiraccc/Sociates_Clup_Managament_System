@@ -19,10 +19,10 @@ IF @CoordinatorID IS NULL OR @FinanceID IS NULL OR @RepID IS NULL OR @OutsiderID
     THROW 52110, N'Run 06_setup_finance_test_data.sql before this test.', 1;
 
 /* Budget create/update, zero balance, club/year scoping, and exact remaining formula. */
-EXEC dbo.usp_ClubBudget_Save @ClubA,'2026-2027',100000.00,@CoordinatorID;
-EXEC dbo.usp_ClubBudget_Save @ClubA,'2027-2028',30000.00,@CoordinatorID;
-EXEC dbo.usp_ClubBudget_Save @ClubA,'2028-2029',0.00,@CoordinatorID;
-EXEC dbo.usp_ClubBudget_Save @ClubB,'2026-2027',500.00,@CoordinatorID;
+EXEC dbo.usp_ClubBudget_Save @ClubA,'2026-2027',100000.00,@FinanceID;
+EXEC dbo.usp_ClubBudget_Save @ClubA,'2027-2028',30000.00,@FinanceID;
+EXEC dbo.usp_ClubBudget_Save @ClubA,'2028-2029',0.00,@FinanceID;
+EXEC dbo.usp_ClubBudget_Save @ClubB,'2026-2027',500.00,@FinanceID;
 SET @Available=dbo.fn_ClubAvailableBudget(@ClubA,'2026-2027');
 IF @Available<>100000.00 THROW 52111, N'Initial available budget is incorrect.', 1;
 IF dbo.fn_ClubAvailableBudget(@ClubA,'2027-2028')<>30000.00
@@ -55,25 +55,29 @@ PRINT N'PASS: request creation, status transitions, idempotent decision guard, a
 
 /* Server-side validation and authorization. */
 SET @Rejected=0;
-BEGIN TRY EXEC dbo.usp_ClubBudget_Save @ClubA,'2026-2027',19999.99,@CoordinatorID; END TRY
+BEGIN TRY EXEC dbo.usp_ClubBudget_Save @ClubA,'2026-2027',19999.99,@FinanceID; END TRY
 BEGIN CATCH IF ERROR_NUMBER()=52005 SET @Rejected=1; ELSE THROW; END CATCH;
 IF @Rejected=0 THROW 52117, N'Budget below approved spend was accepted.', 1;
 SET @Rejected=0;
-BEGIN TRY EXEC dbo.usp_ClubBudget_Save @ClubA,'2026-2027',-1.00,@CoordinatorID; END TRY
+BEGIN TRY EXEC dbo.usp_ClubBudget_Save @ClubA,'2026-2027',-1.00,@FinanceID; END TRY
 BEGIN CATCH IF ERROR_NUMBER()=52003 SET @Rejected=1; ELSE THROW; END CATCH;
 IF @Rejected=0 THROW 52118, N'Negative budget was accepted.', 1;
 SET @Rejected=0;
-BEGIN TRY EXEC dbo.usp_ClubBudget_Save @ClubA,'2026-2028',100.00,@CoordinatorID; END TRY
+BEGIN TRY EXEC dbo.usp_ClubBudget_Save @ClubA,'2026-2028',100.00,@FinanceID; END TRY
 BEGIN CATCH IF ERROR_NUMBER()=52002 SET @Rejected=1; ELSE THROW; END CATCH;
 IF @Rejected=0 THROW 52119, N'Invalid academic year was accepted.', 1;
 SET @Rejected=0;
-BEGIN TRY EXEC dbo.usp_ClubBudget_Save 2147483000,'2026-2027',100.00,@CoordinatorID; END TRY
+BEGIN TRY EXEC dbo.usp_ClubBudget_Save 2147483000,'2026-2027',100.00,@FinanceID; END TRY
 BEGIN CATCH IF ERROR_NUMBER()=52004 SET @Rejected=1; ELSE THROW; END CATCH;
 IF @Rejected=0 THROW 52120, N'Nonexistent club budget was accepted.', 1;
 SET @Rejected=0;
+BEGIN TRY EXEC dbo.usp_ClubBudget_Save @ClubA,'2029-2030',100.00,@CoordinatorID; END TRY
+BEGIN CATCH IF ERROR_NUMBER()=52001 SET @Rejected=1; ELSE THROW; END CATCH;
+IF @Rejected=0 THROW 52121, N'Coordinator budget edit was accepted.', 1;
+SET @Rejected=0;
 BEGIN TRY EXEC dbo.usp_ClubBudget_Save @ClubA,'2029-2030',100.00,@OutsiderID; END TRY
 BEGIN CATCH IF ERROR_NUMBER()=52001 SET @Rejected=1; ELSE THROW; END CATCH;
-IF @Rejected=0 THROW 52121, N'Unauthorized budget edit was accepted.', 1;
+IF @Rejected=0 THROW 52143, N'Outsider budget edit was accepted.', 1;
 SET @Rejected=0;
 BEGIN TRY EXEC dbo.usp_ExpenseRequest_Create @Event1,'2026-2027',N'Test',10.00,@OutsiderID,NULL; END TRY
 BEGIN CATCH IF ERROR_NUMBER()=52001 SET @Rejected=1; ELSE THROW; END CATCH;
