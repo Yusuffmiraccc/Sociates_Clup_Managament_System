@@ -1,152 +1,260 @@
-# Societas Club Management System
+# Societas — Student Club Management System
 
-Kulüp yönetimi, etkinlik katılımı, bütçe/finans, kulüpler arası iş birliği ve kurumsal hafıza (devir-teslim) içeren bir Flask + SQL Server web uygulamasıdır.
+Societas is a web-based student club management application for handling club records, event requests, room and equipment allocations, participant registrations, budgets, expense approvals, payments, inter-club collaboration, institutional handover records, audit events, and management reporting.
 
-## Teknoloji Yığını
+The application uses a Flask backend and Microsoft SQL Server. Its database layer contains the schema, constraints, stored procedures, triggers, functions, views, and security permissions used to enforce business rules.
 
-- **Backend:** Python 3.13 (proje hedefi), Flask, gunicorn. Python 3.14 mevcut venv'de birim testleri çalışır; canlı ODBC/SQL Server matrisiyle doğrulanmamıştır.
-- **Veritabanı:** SQL Server 2016 SP1 veya üstü sözdizimi hedefi (`CREATE OR ALTER` kullanımı); Docker imajı SQL Server 2025 Express, `pyodbc` ve ODBC Driver 18.
-- **Container:** Docker Compose (mcr.microsoft.com/mssql/server:2025-latest + Flask web servisi)
-- **Frontend:** HTML (Jinja2), Vanilla JavaScript
-- **Güvenlik:** Session kimlik doğrulama, CSRF (`X-CSRF-Token`), signed HTTP-only SameSite=Lax çerezler, least-privilege SQL rolü (`SocietasAppRole`), Werkzeug scrypt şifre hashleme
-- **Audit:** Signed SQL session context, audit vocabulary, reddedilen istek kaydı
+> **Project status:** This repository contains implementation and test code, but a successful automated test run does not by itself prove that every workflow has been accepted on the target SQL Server version or through a browser-based end-to-end test. Review the test results and the limitations below before presenting or deploying the application.
 
-## Klasör Yapısı
+## Contents
 
+- [Features](#features)
+- [Technology stack](#technology-stack)
+- [Application roles](#application-roles)
+- [Repository layout](#repository-layout)
+- [Requirements](#requirements)
+- [Configuration](#configuration)
+- [Database setup](#database-setup)
+- [Run with Docker Compose](#run-with-docker-compose)
+- [Run locally on Windows](#run-locally-on-windows)
+- [Tests and validation](#tests-and-validation)
+- [Security notes](#security-notes)
+- [Known validation limits](#known-validation-limits)
+- [Course submission information](#course-submission-information)
+
+## Features
+
+- Authentication and role-aware access control.
+- Club and membership management.
+- Event types, event applications, review decisions, and cancellation workflows.
+- Room and equipment allocation.
+- Participant registration and duplicate-registration protection.
+- Budgets, expense requests, approvals, payment records, and financial controls.
+- Student-specific database rules K5–K10.
+- Inter-club collaboration, invitations, and task coordination.
+- Institutional memory, documents, decisions, tasks, and management handover.
+- Audit-related database and application workflows.
+- SQL-backed reporting for management decisions.
+
+Feature availability in the codebase should not be interpreted as proof that every feature has passed live database and browser acceptance testing.
+
+## Technology stack
+
+| Layer | Technology |
+|---|---|
+| Backend | Python, Flask, Jinja2 |
+| Frontend | HTML, CSS, vanilla JavaScript |
+| Database | Microsoft SQL Server |
+| Database access | `pyodbc`, Microsoft ODBC Driver 18 |
+| Web server in containers | Gunicorn |
+| Container orchestration | Docker Compose |
+| Automated tests | pytest and Python `unittest` |
+| Version control | Git and GitHub |
+
+The repository has been exercised against SQL Server 2025 in the development environment. SQL Server 2016 compatibility and installation must be verified separately before claiming that the application has been validated on SQL Server 2016.
+
+## Application roles
+
+- **Student Affairs Coordinator** — manages shared definitions and oversees applications, allocations, and related workflows.
+- **Club Representative** — manages the representative's club-related activity, applications, participants, and permitted collaboration tasks.
+- **Financial Officer** — reviews budget and expense workflows and manages permitted payment and financial records.
+
+Authorization must be enforced by the server and database operations where applicable. Hiding a control in the browser is not, by itself, an access-control mechanism.
+
+## Repository layout
+
+```text
+.
+├── app/                  # Flask application, routes, templates, static assets
+├── database/
+│   ├── schema/            # Database schema and feature migrations
+│   ├── seed/              # Initial/reference data scripts
+│   ├── security/          # Database principals and permission scripts
+│   └── tests/             # SQL-oriented test scripts, where present
+├── scripts/               # Setup and development utilities
+├── tests/                 # Python automated tests
+├── certs/                 # Local development certificates; do not publish private keys
+├── .env.example           # Configuration template without real secrets
+├── .gitignore
+├── .dockerignore
+├── Dockerfile
+├── compose.yaml
+├── requirements.txt
+├── README.md
+└── Benioku.txt             # Course-required run instructions and student-specific details
 ```
-/app                 # Flask uygulaması (routes, repositories, static, templates)
-/database            # Migration (schema/), güvenlik (security/) ve SQL testleri (tests/)
-/docs                # Aşama kullanım kılavuzları ve raporları (Markdown)
-/scripts             # İşletim komut dosyaları (run_app.ps1, create_coordinator.py vb.)
-/tests               # Python unittest suite'i
+
+Local virtual environments, caches, database files, private keys, `.env` files, backups, and generated test output should not be committed.
+
+## Requirements
+
+For a local Windows development environment:
+
+- Windows 10/11.
+- Python compatible with the pinned dependencies.
+- Microsoft SQL Server and a supported Microsoft ODBC driver.
+- Git.
+- For container-based execution: Docker Desktop with Linux containers enabled.
+
+The Docker Compose configuration uses a SQL Server 2025 Express image and ODBC Driver 18 in the web container. Ensure that the required SQL Server EULA and licensing conditions are satisfied.
+
+## Configuration
+
+1. Copy `.env.example` to `.env` in the repository root.
+2. Replace every example value with a strong, unique local value.
+3. Confirm that the database name, host/port, login, and connection settings match the SQL Server instance you intend to use.
+4. Keep `.env` out of Git. Never put real passwords, signing keys, access tokens, or connection strings in this README or `Benioku.txt`.
+
+PowerShell:
+
+```powershell
+Copy-Item .env.example .env
 ```
 
-## Ortam Değişkenleri (`.env`)
+The `.env.example` file is a template only. Its sample values are not production credentials and must be replaced before use.
 
-Kök dizinde `.env.example` dosyasını `.env` olarak kopyalayın ve güçlü değerler girin. `.env` **asla repoya commit edilmemelidir**.
+## Database setup
 
-| Değişken | Açıklama |
-|----------|----------|
-| `MSSQL_SA_PASSWORD` | SQL Server `sa` şifresi |
-| `DB_USER` | Uygulama veritabanı kullanıcısı (ör. `SocietasAppLogin`) |
-| `DB_PASSWORD` | Uygulama veritabanı şifresi |
-| `DB_NAME` | Veritabanı adı (ör. `Sociates_Import`) |
-| `DB_HOST_PORT` | Ana makine üzerinden SQL portu (ör. `14335`) |
-| `SOCIETAS_SECRET_KEY` | Flask secret key (en az 32 bayt) |
-| `SOCIETAS_DB_CONNECTION` | ODBC bağlantı dizesi (Docker/web içinde kullanılır) |
-| `SOCIETAS_COOKIE_SECURE` | Çerez güvenli bayrağı (`0` veya `1`) |
-| `SOCIETAS_DOCUMENT_STORAGE_PATH` | Belge depolama yolu |
+**Important:** Treat database initialization scripts as setup tools, not as a reset procedure. Do not run them against a database containing data you need to preserve.
 
-### SQL migration sırası
-
-Temiz veritabanında `setup_database.ps1` şu sırayı uygular: `create_database.sql`, `schema/01_create_user_tables.sql`, `seed/01_insert_roles.sql`, `seed/02_create_club_tables.sql`, `schema/03_core_management.sql`, `schema/05_create_event_participants.sql`, `schema/06_budget_finance.sql`, `schema/07_personal_rules_k5_k10.sql`, `schema/08_collaborations.sql`, `schema/09_corporate_memory.sql`, `schema/10_audit_logs.sql`, `schema/11_reporting.sql`, ardından `security/03_core_management_app_permissions.sql`, `security/06_finance_app_permissions.sql`, `security/08_collaboration_app_permissions.sql`, `security/09_corporate_memory_app_permissions.sql`, `security/10_audit_logs_app_permissions.sql` ve `security/11_reporting_app_permissions.sql`. `SocietasAppRole`, schema/10 öncesinde oluşturulur.
-
-## Kurulum ve Çalıştırma
-
-### Yeni ve boş veritabanı ile
-
-Windows LocalDB veya Windows Integrated Authentication erişimi olan SQL Server için temiz kurulum komutu:
+For a new, empty Windows LocalDB instance, the repository provides a setup script:
 
 ```powershell
 .\scripts\setup_database.ps1 -ServerInstance '(localdb)\MSSQLLocalDB'
 ```
 
-Kurulum yalnızca `Societas` veritabanı henüz yoksa çalışır; var olan veritabanı varsa durur ve hiçbir migration çalıştırmaz. Betik sırayla Users/Roles, Clubs/Memberships, A01–A04 core şeması, A05–A09 migration'ları ve login'in mevcut A10 audit startup bağımlılığını uygular. Hata sonrası veritabanını otomatik silmez veya sıfırlamaz; kısmi kurulum disposable instance üzerinde elle incelenmelidir. `.bak/.mdf/.ldf` dosyalarını restore etmez veya değiştirmez.
+The script is intended for a new database and stops if the target `Societas` database already exists. It does not automatically restore or delete an existing database. Review the script and verify the target server and database before running it.
 
-SQL Server Docker/container için bu PowerShell betiği integrated auth beklediğinden kullanılmaz. Boş bir SQL Server instance/container ve SQLCMD ile aynı migration dosyalarını README'de listelenen sırayla yönetici hesabıyla uygulayın; parola değerlerini komut satırına yazmayın. Mevcut Societas named volume'ünü temiz kurulum amacıyla silmeyin.
+For SQL Server in Docker, use an empty/test instance and apply the schema, seed, and security scripts in the intended migration order using an appropriately privileged SQLCMD session. Do not assume that the LocalDB setup script supports SQL authentication inside a container.
 
-İlk coordinator hesabı için, yeni DB'ye yetkili admin bağlantısını `SOCIETAS_ADMIN_DB_CONNECTION` ortamına güvenli biçimde tanımlayın ve çalıştırın:
+Before applying migrations to an existing database:
+
+1. Confirm the SQL Server instance and database name.
+2. Create and verify a recoverable backup.
+3. Review the migration scripts and their execution order.
+4. Confirm that the scripts are appropriate for that database.
+5. Run the procedure in a disposable test environment first whenever possible.
+
+The application runtime should use a dedicated least-privilege database principal. Administrative credentials should not be used by the web application.
+
+## Run with Docker Compose
+
+1. Install and start Docker Desktop with Linux containers enabled.
+2. Create `.env` from `.env.example` and configure strong local values.
+3. Validate the Compose configuration:
+
+   ```powershell
+   docker compose config --quiet
+   ```
+
+4. Start the database service:
+
+   ```powershell
+   docker compose up -d db
+   ```
+
+5. Wait for the SQL Server health check to pass.
+6. Initialize a **new, empty** database using the appropriate schema, seed, and security scripts. Confirm the target instance and database first.
+7. Provision the dedicated application database principal and the required audit-signing configuration using the repository's relevant scripts and procedures.
+8. Create the initial coordinator account using the project's supported provisioning flow.
+9. Start or rebuild the application:
+
+   ```powershell
+   docker compose up -d --build
+   ```
+
+10. Open the login page:
+
+    `http://127.0.0.1:8080/login`
+
+    The host port may differ if `WEB_HOST_PORT` is configured in the local Compose environment.
+
+Useful diagnostics:
 
 ```powershell
-.\.venv\Scripts\python.exe .\create_coordinator.py
+docker compose ps
+docker compose logs --tail 100 web
+docker compose logs --tail 100 db
 ```
 
-Script yeni bir kullanıcı ekler; aynı e-posta zaten varsa durur ve hiçbir mevcut hesabı değiştirmez. `database/security/provision_local_app_login.ps1` yalnızca LocalDB geliştirme kurulumu içindir; mevcut SocietasAppLogin veya DPAPI credential varsa parola/credential'ı değiştirmeyi reddeder. Sunucu deployment'ında DBA ayrı bir app login ve ilgili `database/security/*_app_permissions.sql` izinlerini oluşturmalıdır.
+Do not delete Docker volumes as a troubleshooting shortcut; a volume may contain persistent database or uploaded-document data.
 
-Flask login ve DB session context'i bu repository'deki mevcut A10 audit tablolarına/prosedürlerine de bağlıdır. Clean setup bunların yalnızca mevcut runtime bağımlılığını kurar; A10 feature davranışı bu A00–A09 kurulum talimatının kapsamı değildir. Kurulumdan sonra A10 signing key'i `scripts/provision_audit_signing_key.py` ile güvenli `.env`/ortam ayarları üzerinden provision edin.
+## Run locally on Windows
 
-### Docker Compose ile
-
-1. Docker Desktop'ı kurup Linux container'ları etkinleştirin.
-2. `.env.example` dosyasını `.env` olarak kopyalayın ve güçlü değerler girin.
-3. `docker compose config` ile yapılandırmayı doğrulayın.
-4. `docker compose up -d db` ile SQL Server konteynerini başlatın ve sağlıklı (`healthy`) olmasını bekleyin.
-5. Boş instance/container için schema SQL dosyalarını yukarıdaki kurulum sırasıyla yöneticinin SQLCMD oturumundan uygulayın. README mevcut bir backup restore etmeyi zorunlu kılmaz.
-6. Ayrı app principal ve minimum izinleri DBA ile oluşturun; A10 audit anahtarını provision edin.
-7. Başlangıç coordinator hesabı, en az bir kulüp üyeliği ve event type tanımlayın.
-8. `docker compose up -d --build` ile web'i başlatın.
-9. Uygulama: `http://127.0.0.1:<WEB_HOST_PORT>/login` (varsayılan 8080 → container içinde 5057)
-
-### Lokal Python ile
+Create and activate a virtual environment, then install the dependencies:
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-$env:SOCIETAS_SECRET_KEY="..."
-$env:SOCIETAS_DB_CONNECTION="DRIVER={ODBC Driver 18 for SQL Server};..."
-.\.venv\Scripts\python.exe -m flask --app app:create_app run --host 127.0.0.1 --port 5057
+python -m pip install -r requirements.txt
 ```
 
-## Test Komutları
+Configure `SOCIETAS_SECRET_KEY` and `SOCIETAS_DB_CONNECTION` in the process environment with values appropriate for your local instance. Do not commit those values.
+
+Start Flask:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -p no:cacheprovider .\tests -q -rs
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe -m compileall -q app tests
-node --check app/static/js/collaborations.js
-node --check app/static/js/corporate_memory.js
+python -m flask --app app:create_app run --host 127.0.0.1 --port 5057
+```
+
+The local Python command does not provision SQL Server, create the database principal, or run migrations automatically. Complete and verify the database setup first.
+
+## Tests and validation
+
+Run the standard Python test suite:
+
+```powershell
+python -m pytest -q
+```
+
+Additional checks:
+
+```powershell
+python -m unittest discover -s tests -v
+python -m compileall -q app tests
+docker compose config --quiet
+git diff --check
+```
+
+For JavaScript files, use Node.js syntax checks as appropriate:
+
+```powershell
 node --check app/static/js/finance.js
 node --check app/static/js/participants.js
-node --check app/static/js/definitions.js
 node --check app/static/js/events.js
-node --check app/static/js/allocations.js
-# Live SQL test suites write fixtures; follow docs/ASAMA_09_KULLANIM.md for isolated setup. Do not point them at Sociates_Import.
 ```
 
-## Aşama Durumu Özeti
+Run live SQL integration tests only when their documented prerequisites are satisfied and the connection is confirmed to point to an isolated test database. Never point destructive or fixture-writing tests at a database containing real or required data.
 
-| Aşama | İçerik | Durum |
-|-------|--------|-------|
-| A00 | Yeni DB kurulum, başlangıç coordinator ve app principal güvenliği | ✅ Kod ve dokümantasyon hazır; SQL Server'da canlı kurulum bekliyor |
-| A01 | Temel tanımlar ve çekirdek şema | ✅ Migration mevcut; canlı SQL doğrulaması bekliyor |
-| A02 | Kulüp ve üyelik yönetimi | ✅ API, ekran ve prosedürler eklendi; canlı SQL doğrulaması bekliyor |
-| A03 | Etkinlik türü, başvuru, inceleme ve iptal | ✅ API, ekran ve prosedürler eklendi; canlı SQL doğrulaması bekliyor |
-| A04 | Salon ve ekipman tahsisi | ✅ API, ekran ve prosedürler eklendi; canlı SQL doğrulaması bekliyor |
-| A05 | Etkinlik katılımcıları | ✅ Tamamlandı |
-| A06 | Bütçe, gider talebi, onay, ödeme, idempotency | ✅ Kabul Edildi |
-| A07 | K5–K10 kişisel iş kuralları | ✅ Tamamlandı |
-| A08 | Kulüpler arası iş birliği, davet, görev yönetimi | ✅ Tamamlandı |
-| A09 | Kurumsal hafıza, belge/karar/görev/devir teslim | ✅ İzole canlı test 1/1 geçti; tarayıcı kabul senaryosu ayrıca bekliyor |
-| A11 | Salon, kulüp/etkinlik, bütçe/gider ve ekipman rapor SQL katmanı | ✅ İzole canlı test 1/1 geçti; tarayıcı kabul senaryosu ayrıca bekliyor |
+**Latest test result reported during project cleanup:** `139 passed, 21 skipped`. Skipped tests are not evidence of successful live integration. Review the skip reasons and separately demonstrate the required database rules and workflows during the presentation.
 
-### Açık İşler (BLOCKED / Eksik)
+## Security notes
 
-- **SQL Server 2016** doğrulaması: hedef runtime mevcut değil; tüm doğrulamalar SQL Server 2025 / compatibility 170 üzerinden yapıldı.
-- **Mevcut kullanıcı hash/parola sıfırlaması:** bazı kullanıcı hashleri Werkzeug formatında değil; login reddedebilir.
-- **A09 tarayıcı E2E:** izole canlı SQL testi 1/1 geçti; gerçek kullanıcı tarayıcı akışı bu denetimde çalıştırılmadı.
-- **A11 tarayıcı E2E:** izole canlı raporlama SQL testi 1/1 geçti; gerçek kullanıcı tarayıcı akışı bu denetimde çalıştırılmadı.
-- **Tarayıcı GUI E2E testleri:** A08 ve A09 için gerçek tarayıcı otomasyonu henüz çalıştırılmadı.
-- **A00–A04:** `scripts/setup_database.ps1` yeni DB için Windows integrated-auth migration zinciri sağlar; SQL Server 2016 SP1 ve Docker SQL authentication üzerinde canlı kurulum henüz doğrulanmadı.
-- **A01–A04 canlı kabulü:** iş akışları için birim/API testleri mevcut; prosedür oluşturma, yetki sınırları ve tahsis eşzamanlılığı SQL Server üzerinde henüz çalıştırılmadı.
-- **A08 canlı kabulü:** uygulama/SQL bileşenleri mevcut; bu güncel denetimde ayrı A08 canlı SQL kabul grubu çalıştırılmadı.
-- **My Club canlı E2E:** route ve role policy testleri geçti; tarayıcı üzerinden izole SQL senaryosu henüz çalıştırılmadı.
+- Never commit `.env`, passwords, signing keys, private TLS keys, database backups, or real user data.
+- The `certs/dev/` directory is for local development certificate material; private keys must remain local.
+- Rotate any credential that has been published in a public repository. Deleting a file from the latest commit does not erase it from earlier Git history.
+- Use password hashing for application accounts and unique, strong secrets for local services.
+- Use parameterized SQL calls; do not build SQL statements by concatenating untrusted input.
+- Enforce authorization on the server and in database operations as appropriate.
+- Keep database backups protected and verify recovery procedures.
+- Before a public release, inspect tracked files and Git history for secrets.
 
-Güncel denetim kanıtı ve Aşama 1 kararı için `reports/SOCIETAS_ASAMA_1_DOGRULAMA_KAYDI.md` ve `docs/SOCIETAS_ASAMA_1_TEKNIK_RAPOR.docx` dosyalarına bakın. Aşama 1 bu denetimde açık bırakılmıştır.
+## Known validation limits
 
-## Güvenlik Notları
+- The latest reported automated test run passed 139 tests and skipped 21. The skip reasons must be reviewed before making a full acceptance claim.
+- The development environment has used SQL Server 2025. Validation on SQL Server 2016 has not been established by that fact.
+- Automated unit tests do not replace live SQL Server acceptance tests, browser end-to-end tests, or the live demonstration required by the course.
+- Confirm the current database name and target instance before executing any SQL setup, migration, or test script.
 
-- `SocietasAppRole` yalnızca gereken stored procedure'leri `EXECUTE` eder; tabloya doğrudan `SELECT`/`INSERT`/`UPDATE`/`DELETE` izni yok.
-- Tüm SQL çağrıları pyodbc parametre bağlamasıyla yapılır (SQL injection koruması).
-- Mutasyon istekleri CSRF token korumasından geçer.
-- Yüklenen belgeler (PDF/DOCX) imza/yapı kontrolünden geçirilir ve `societas-documents` adlı Docker volume dışında depolanır; public URL yok.
+## Course submission information
 
-## Git İş Akışı
+The course-required `Benioku.txt` is maintained separately from this README. It must contain the project letter, S and R values, the student's six assigned rule numbers, clear run instructions, a test username and password for each role, and the SQL Server version used.
 
-```powershell
-git status
-git add <dosyalar>
-git commit -m "Açıklayıcı commit mesajı"
-```
+For this project, the recorded student-specific values are:
 
-Büyük veritabanı yedek dosyaları (`.mdf`, `.ldf`, `.bak`) `.gitignore` kapsamında izlenmez.
+- Project letter: **D**
+- S: **16**
+- R: **5**
+- Assigned rules: **K5, K6, K7, K8, K9, K10**
+
+The test account credentials must be verified against the actual local/test database and entered in the submission copy of `Benioku.txt`. Do not publish reusable passwords in a public GitHub repository.
