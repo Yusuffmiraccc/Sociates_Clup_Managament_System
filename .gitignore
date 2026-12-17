@@ -33,3 +33,21 @@ Thumbs.db
 
 # Local development TLS certificates and private keys
 /certs/dev/
+
+
+# Local project backups
+.societas-finance-backup-*/
+
+# Python tooling caches
+.mypy_cache/
+.ruff_cache/
+
+# Private keys and local certificate material
+*.key
+*.p12
+*.pfx
+
+
+# Local-only test artifacts and credentials
+Ad Test Coordinator.txt
+test-results-review.txt
