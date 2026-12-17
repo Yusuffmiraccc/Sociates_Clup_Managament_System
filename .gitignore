@@ -51,6 +51,7 @@ Thumbs.db
 # Local-only test artifacts and credentials
 Ad Test Coordinator.txt
 test-results-review.txt
+Benioku.txt
 
 # Excluded project directories
 /docs/
