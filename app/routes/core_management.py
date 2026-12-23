@@ -10,7 +10,7 @@ from flask import Blueprint, current_app, g, jsonify, request, session
 from app.repositories.core_management import CoreManagementRepository
 
 core = Blueprint("core", __name__, url_prefix="/api")
-_ERROR_CODE = re.compile(r"\((52\d{3})\)")
+_ERROR_CODE = re.compile(r"\((52\d{3}|50008|50009)\)")
 
 
 def _repo():
@@ -144,6 +144,8 @@ def _error(error):
             52702: "Bu kulüp pasif durumda olduğu için etkinlik onaylanamaz.",
             52703: "Etkinlik onayı için etkinliğe ait aktif salon tahsisi gereklidir.",
             52704: "Etkinlik başlangıç zamanı bitiş zamanından önce olmalıdır.",
+            50008: "Etkinlik onaylanamadı: Aktif bir salon tahsisi gereklidir.",
+            50009: "Etkinlik onaylanamadı: Salon kapasitesi yetersiz. Daha büyük bir salon tahsis edin.",
         }
 
         if code in forbidden:
