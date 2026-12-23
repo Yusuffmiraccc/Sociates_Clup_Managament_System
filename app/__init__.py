@@ -129,7 +129,8 @@ def create_app(config=None):
     def participant_page():
         if not session.get("user_id"):
             return redirect(url_for("auth.login", next=request.full_path))
-        return redirect(url_for("events_page"))
+        #return redirect(url_for("events_page"))
+        return render_template("participants.html")
 
     @app.get("/finance")
     def finance_page():

@@ -1,17 +1,82 @@
+
 <!doctype html>
 <html lang="tr">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ session['csrf_token'] }}"><title>Etkinlik katılımcıları</title>  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ session['csrf_token'] }}">
+  <title>Etkinlik Katılımcıları</title>
+  <link
+    rel="stylesheet"
+    href="{{ url_for('static', filename='css/app.css') }}"
+  >
 </head>
 <body>
   {% include "_app_header.html" %}
+
   <main>
     <h1>Etkinlik katılımcıları</h1>
-    <label for="event-select">Etkinlik</label>
-    <select id="event-select"><option value="">Etkinlikler yükleniyor…</option></select>
-    <form id="register-form" hidden><button type="submit">Etkinliğe kaydol</button></form>
-    <p id="message" role="status" aria-live="polite"></p>
-    <ul id="participant-list" aria-label="Katılımcılar"></ul>
+
+    <section aria-labelledby="event-heading">
+      <h2 id="event-heading">Etkinlik seçimi</h2>
+
+      <label for="event-select">Etkinlik</label>
+      <select id="event-select" required>
+        <option value="">Etkinlikler yükleniyor…</option>
+      </select>
+    </section>
+
+    <section aria-labelledby="register-heading">
+      <h2 id="register-heading">Katılımcı ekle</h2>
+
+      <p>
+        Seçtiğiniz etkinliğe katılacak öğrencinin bilgilerini girin.
+        Kayıt, veritabanındaki etkinlik ve zaman çakışması kurallarına
+        göre kontrol edilir.
+      </p>
+
+      <form id="register-form" hidden>
+        <div>
+          <label for="participant-full-name">Ad soyad</label>
+          <input
+            id="participant-full-name"
+            name="full_name"
+            type="text"
+            maxlength="200"
+            autocomplete="name"
+            required
+          >
+        </div>
+
+        <div>
+          <label for="participant-email">E-posta adresi</label>
+          <input
+            id="participant-email"
+            name="email"
+            type="email"
+            maxlength="255"
+            autocomplete="email"
+            required
+          >
+        </div>
+
+        <button id="register-button" type="submit">
+          Katılımcıyı etkinliğe kaydet
+        </button>
+      </form>
+
+      <p id="message" role="status" aria-live="polite"></p>
+    </section>
+
+    <section aria-labelledby="participants-heading">
+      <h2 id="participants-heading">Kayıtlı katılımcılar</h2>
+      <ul id="participant-list" aria-label="Katılımcılar"></ul>
+    </section>
   </main>
-  <script src="{{ url_for('static', filename='js/participants.js') }}" defer></script>
+
+  <script
+    src="{{ url_for('static', filename='js/participants.js') }}"
+    defer
+  ></script>
 </body>
 </html>

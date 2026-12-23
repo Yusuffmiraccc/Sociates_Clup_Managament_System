@@ -85,7 +85,11 @@ class FinanceApiTests(unittest.TestCase):
         page = self.client.get("/login?next=/finance")
         self.assertEqual(page.status_code, 200)
         import re
-        token = re.search(rb'name="csrf_token" value="([^"]+)', page.data).group(1).decode()
+        #token = re.search(rb'name="csrf_token" value="([^"]+)', page.data).group(1).decode()
+        token = re.search(
+            rb'name="csrf_token"\s+value="([^"]+)',
+            page.data
+        ).group(1).decode()
         response = self.client.post("/login", data={"email": "user@example.invalid", "password": "correct", "csrf_token": token, "next": "/finance"})
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.location, "/finance")

@@ -59,7 +59,11 @@ class AuditHttpHookTests(unittest.TestCase):
         client = app.test_client()
         page = client.get("/login")
         import re
-        csrf = re.search(rb'name="csrf_token" value="([^"]+)', page.data).group(1).decode()
+        #csrf = re.search(rb'name="csrf_token"value="([^"]+)', page.data).group(1).decode()
+        csrf = re.search(
+            rb'name="csrf_token"\s+value="([^"]+)',
+            page.data
+        ).group(1).decode()
         response = client.post("/login", data={"email": "user@example.invalid", "password": "never-log-this",
                                                  "csrf_token": csrf, "actor_id": 999})
         self.assertEqual(response.status_code, 302)
@@ -77,7 +81,7 @@ class AuditHttpHookTests(unittest.TestCase):
         for _ in range(11):
             page = client.get("/login")
             import re
-            csrf = re.search(rb'name="csrf_token" value="([^"]+)', page.data).group(1).decode()
+            csrf = re.search(rb'name="csrf_token"\s+value="([^"]+)', page.data).group(1).decode()
             response = client.post("/login", data={"email": "user@example.invalid", "password": "bad",
                                                      "csrf_token": csrf})
             self.assertEqual(response.status_code, 401)

@@ -275,7 +275,11 @@ class AuthorizationTests(unittest.TestCase):
                     session.pop("user_id", None)
                 page = self.client.get("/login", query_string={"next": unsafe})
                 self.assertEqual(page.status_code, 200)
-                self.assertIn('name="next" value="/finance"', page.get_data(as_text=True))
+                #self.assertIn('name="next" value="/finance"', page.get_data(as_text=True))
+                self.assertRegex(
+                    page.get_data(as_text=True),
+                    r'name="next"\s+value="/finance"',
+                )
                 with self.client.session_transaction() as session:
                     token = session["csrf_token"]
                 response = self.client.post("/login", data={
